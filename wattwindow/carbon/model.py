@@ -8,21 +8,35 @@ import pandas as pd
 from pandas.tseries.holiday import USFederalHolidayCalendar
 from sklearn.ensemble import HistGradientBoostingRegressor
 
-from .dataset import OUT
+from .dataset import OUT, dataset_path
 from .regions import Region
 
 TARGET = "gco2_kwh"
+# Extra weather models used as inputs. "ec" = ECMWF IFS day-ahead forecasts (Open-Meteo), added
+# 2026-12-10: on June-Dec 2026 it cut MAE from 25.4 to 21.6 (trained once) and 22.6 to 19.9
+# (retrained monthly) with no loss of CO2e saved. See `multimodel.py`.
+EXTRA = ("ec",)
 # Chosen on Dec 2025 - May 2026, before the test period was looked at.
 PARAMS = dict(max_iter=700, learning_rate=0.03, max_leaf_nodes=15, min_samples_leaf=40, l2_regularization=1.0)
 
 
-def load(region: Region) -> pd.DataFrame:
-    df = pd.read_csv(OUT / f"{region.key}.csv.gz", index_col="hour_end_utc")
+def load(region: Region, weather: str = "open_meteo") -> pd.DataFrame:
+    df = pd.read_csv(dataset_path(region, weather), index_col="hour_end_utc")
     df.index = pd.to_datetime(df.index, utc=True)
+    extra = OUT / f"{region.key}_ecmwf.csv.gz"
+    if extra.exists():
+        ec = pd.read_csv(extra, index_col="hour_end_utc")
+        ec.index = pd.to_datetime(ec.index, utc=True)
+        df = df.join(ec, how="left")  # gradient boosting copes with the few missing hours
     return df
 
 
-def features(weather: pd.DataFrame, region: Region) -> pd.DataFrame:
+def has_extra(weather: pd.DataFrame, region: Region, extra=EXTRA) -> bool:
+    cols = [f"{v}_{t}_{s.key}" for t in extra for s in region.sites for v in ("rad", "wind", "temp")]
+    return all(c in weather for c in cols) and bool(weather[cols].notna().any(axis=None))
+
+
+def features(weather: pd.DataFrame, region: Region, extra: tuple[str, ...] = ()) -> pd.DataFrame:
     """Columns of `weather` are rad_/wind_/temp_<site>; the index is the hour end in UTC."""
     x = weather[[f"{v}_{s.key}" for s in region.sites for v in ("rad", "wind", "temp")]].copy()
     for v in ("rad", "wind", "temp"):
@@ -37,16 +51,30 @@ def features(weather: pd.DataFrame, region: Region) -> pd.DataFrame:
     x["day_off"] = ((local.day_of_week >= 5) | days.isin(holidays)).astype(int)
     # Lets the model follow new solar, wind and battery build-out over the years.
     x["years"] = (weather.index - pd.Timestamp("2024-07-01", tz="UTC")).days / 365.25
+    for tag in extra:
+        for v in ("rad", "wind", "temp"):
+            cols = [f"{v}_{tag}_{s.key}" for s in region.sites]
+            x[cols] = weather[cols]
+            x[f"{v}_{tag}_mean"] = weather[cols].mean(axis=1)
+            # How far this weather model disagrees with the default forecast: a hint of uncertainty.
+            x[f"{v}_{tag}_diff"] = x[f"{v}_{tag}_mean"] - x[f"{v}_mean"]
     return x
 
 
-def fit(df: pd.DataFrame, region: Region, **overrides) -> HistGradientBoostingRegressor:
+def fit(df: pd.DataFrame, region: Region, extra: tuple[str, ...] = (), **overrides) -> HistGradientBoostingRegressor:
     model = HistGradientBoostingRegressor(random_state=7, **{**PARAMS, **overrides})
-    return model.fit(features(df, region), df[TARGET])
+    model.extra = extra  # which extra weather models this fit expects at prediction time
+    return model.fit(features(df, region, extra), df[TARGET])
+
+
+def predict(model: HistGradientBoostingRegressor, weather: pd.DataFrame, region: Region):
+    return model.predict(features(weather, region, getattr(model, "extra", ())))
 
 
 @lru_cache(maxsize=4)
-def trained(region: Region) -> HistGradientBoostingRegressor:
+def trained(region: Region, weather: str = "open_meteo",
+            extra: tuple[str, ...] = ()) -> HistGradientBoostingRegressor:
     """The live model, fitted on every hour we have. Takes a few seconds on first use, which
-    avoids shipping a pickle that breaks between scikit-learn versions."""
-    return fit(load(region), region)
+    avoids shipping a pickle that breaks between scikit-learn versions. `extra=EXTRA` adds the
+    ECMWF inputs; without them it is the original single-forecast model, used as the fallback."""
+    return fit(load(region, weather), region, extra)

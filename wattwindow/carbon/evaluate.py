@@ -15,7 +15,7 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score
 
 from .dataset import OUT
-from .model import TARGET, features, fit, load
+from .model import EXTRA, TARGET, features, fit, load, predict
 from .regions import ERCOT, Region
 
 TRAIN_END = pd.Timestamp("2026-06-01", tz="UTC")
@@ -42,12 +42,30 @@ def backtest(actual: pd.Series, score: pd.Series, hours: int) -> dict[str, float
     }
 
 
+def walk_forward(data: pd.DataFrame, region: Region, start: pd.Timestamp = TRAIN_END) -> pd.Series:
+    """Retrain at the start of every test month on all earlier hours, then forecast that month.
+
+    This is how the live model is used: it is refitted on everything up to the latest data each
+    time the dataset is refreshed, so recent changes on the grid (new solar, batteries, a gas
+    plant's outage season) reach it within a month instead of never."""
+    test = data[data.index >= start]
+    parts = []
+    for month in pd.date_range(start, test.index.max(), freq="MS"):
+        chunk = test[(test.index >= month) & (test.index < month + pd.offsets.MonthBegin(1))]
+        if len(chunk):
+            model = fit(data[data.index < month], region, extra=EXTRA)
+            parts.append(pd.Series(predict(model, chunk, region), index=chunk.index))
+    return pd.concat(parts)
+
+
 def evaluate(region: Region = ERCOT) -> dict:
     data = load(region)
     train, test = data[data.index < TRAIN_END], data[data.index >= TRAIN_END]
-    model = fit(train, region)
+    model = fit(train, region, extra=EXTRA)
     actual = test[TARGET]
-    predicted = pd.Series(model.predict(features(test, region)), index=test.index)
+    predicted = pd.Series(predict(model, test, region), index=test.index)
+    # The same model without the ECMWF inputs: what the live service falls back to.
+    single = pd.Series(predict(fit(train, region), test, region), index=test.index)
 
     yesterday = data[TARGET].asfreq("h").shift(24).reindex(test.index)
     has_yesterday = yesterday.notna()
@@ -62,11 +80,32 @@ def evaluate(region: Region = ERCOT) -> dict:
         "mae": round(mean_absolute_error(actual, predicted), 1),
         "r2": round(r2_score(actual, predicted), 3),
         "bias": round(float((predicted - actual).mean()), 1),
+        "extra_weather_models": list(EXTRA),
+        "mae_without_extra_weather_models": round(mean_absolute_error(actual, single), 1),
+        # The fallback model's full scorecard, shown instead of the main one when ECMWF is missing.
+        "without_extra_weather_models": {
+            "mae": round(mean_absolute_error(actual, single), 1),
+            "r2": round(r2_score(actual, single), 3),
+            "bias": round(float((single - actual).mean()), 1),
+            "backtest": {f"{h}h": backtest(actual, single, h) for h in DEADLINES},
+        },
         "mae_same_hour_yesterday": round(
             mean_absolute_error(actual[has_yesterday], yesterday[has_yesterday]), 1),
         "mae_fixed_timetable": round(mean_absolute_error(actual, timetable), 1),
         "backtest": {f"{h}h": backtest(actual, predicted, h) for h in DEADLINES},
         "backtest_fixed_timetable": {f"{h}h": backtest(actual, timetable, h) for h in DEADLINES},
+        "walk_forward_monthly": _walk_forward_scores(data, actual, region),
+    }
+
+
+def _walk_forward_scores(data: pd.DataFrame, actual: pd.Series, region: Region) -> dict:
+    predicted = walk_forward(data, region).reindex(actual.index)
+    return {
+        "note": "Retrained on all earlier hours at the start of each test month.",
+        "mae": round(mean_absolute_error(actual, predicted), 1),
+        "r2": round(r2_score(actual, predicted), 3),
+        "bias": round(float((predicted - actual).mean()), 1),
+        "backtest": {f"{h}h": backtest(actual, predicted, h) for h in DEADLINES},
     }
 
 

@@ -8,9 +8,9 @@ The same job causes more or less CO2e depending on when it runs. Over the past y
 
 | Deadline | CO2e cut | Best possible |
 |---|---|---|
-| 8 hours | 11.6% | 13.3% |
-| 12 hours | 17.0% | 18.8% |
-| 24 hours | 24.3% | 26.7% |
+| 8 hours | 11.8% | 13.3% |
+| 12 hours | 17.2% | 18.8% |
+| 24 hours | 24.5% | 26.7% |
 
 Reproduce it with `python -m wattwindow.carbon.evaluate`.
 
@@ -72,7 +72,7 @@ Each finished job prints an Impact Receipt with the grid intensity now and in th
 
 ## Credits
 - Hourly generation by fuel: U.S. Energy Information Administration, [form EIA-930](https://www.eia.gov/electricity/gridmonitor/), public domain
-- Weather forecasts: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
+- Weather forecasts: [Open-Meteo](https://open-meteo.com/), CC BY 4.0, including ECMWF IFS forecasts ([ECMWF open data](https://www.ecmwf.int/en/forecasts/datasets/open-data), CC BY 4.0)
 - Emission factors: [IPCC AR5 WG3 Annex III](https://www.ipcc.ch/site/assets/uploads/2018/02/ipcc_wg3_ar5_annex-iii.pdf), Table A.III.2
 - Car emissions: [U.S. EPA](https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle)
 - Typefaces: Red Hat Display and Red Hat Text, SIL Open Font License

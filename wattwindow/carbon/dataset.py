@@ -1,7 +1,8 @@
 """Build the training set: what each grid burned every hour, next to the weather that had
 been forecast for that hour one day earlier.
 
-    python -m wattwindow.carbon.dataset
+    python -m wattwindow.carbon.dataset                 # Open-Meteo day-ahead forecasts
+    python -m wattwindow.carbon.dataset --meteomatics   # Meteomatics weather (needs a login)
 
 Grid data: U.S. EIA Hourly Electric Grid Monitor (form EIA-930), public domain.
 Weather:   Open-Meteo Previous Runs API, CC BY 4.0. We use the `_previous_day1` series,
@@ -113,14 +114,27 @@ def forecast_weather(region: Region, end: str) -> pd.DataFrame:
     return pd.DataFrame(columns)
 
 
-def build(region: Region) -> Path:
-    print(region.name)
+def dataset_path(region: Region, weather: str = "open_meteo") -> Path:
+    """`ercot.csv.gz` for the Open-Meteo day-ahead set, `ercot_meteomatics.csv.gz` for Meteomatics."""
+    return OUT / (f"{region.key}.csv.gz" if weather == "open_meteo" else f"{region.key}_{weather}.csv.gz")
+
+
+def build(region: Region, weather: str = "open_meteo") -> Path:
+    print(region.name, f"({weather} weather)")
     mix = grid_history(region)
-    weather = forecast_weather(region, end=str(mix.index.max().date()))
-    data = weather.join(mix, how="inner").dropna()
+    end = str(mix.index.max().date())
+    if weather == "open_meteo":
+        frame = forecast_weather(region, end=end)
+    elif weather == "meteomatics":
+        from .meteomatics_weather import history  # imports this module, so load it lazily
+
+        frame = history(region, START, end)
+    else:
+        raise ValueError(f"unknown weather source {weather!r}")
+    data = frame.join(mix, how="inner").dropna()
     data.index.name = "hour_end_utc"
     OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f"{region.key}.csv.gz"
+    path = dataset_path(region, weather)
     data.round(2).to_csv(path, compression={"method": "gzip", "mtime": 0})
     print(f"  {len(data)} hours, {data.index.min()} to {data.index.max()}, "
           f"mean {data['gco2_kwh'].mean():.0f} gCO2e/kWh, {path.stat().st_size / 1e6:.1f} MB")
@@ -128,5 +142,7 @@ def build(region: Region) -> Path:
 
 
 if __name__ == "__main__":
-    for key in sys.argv[1:] or REGIONS:
-        build(REGIONS[key])
+    args = sys.argv[1:]
+    source = "meteomatics" if "--meteomatics" in args else "open_meteo"
+    for key in [a for a in args if not a.startswith("--")] or REGIONS:
+        build(REGIONS[key], weather=source)
