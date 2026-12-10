@@ -295,6 +295,28 @@ def test_claim_is_exclusive_and_worker_runs_due_jobs():
     assert db.claim_job(job["id"]) is False  # cannot be run twice
 
 
+def test_late_job_claims_no_saving():
+    """If the worker only reaches a job after its window (server was down), no saving is credited."""
+    deadline = meteomatics.iso_z(datetime.now(timezone.utc) + timedelta(hours=3))
+    job = scheduler.schedule_and_maybe_run(PY_OK, deadline, 29.69, -95.88, fast_forward=False)
+    planned = meteomatics.parse_iso(job["scheduled_start_iso"])
+    done = scheduler.execute_job(job["id"], now=planned + timedelta(hours=2))
+    assert done["status"] == "COMPLETED" and done["actual_wh"] > 0
+    assert done["scheduled_gco2_kwh"] == pytest.approx(done["baseline_gco2_kwh"])
+    assert done["saved_gco2_total"] == pytest.approx(0) and done["percent_reduction"] == pytest.approx(0)
+    assert "No saving is claimed" in done["stdout_tail"]
+    assert "hello from wattwindow" in done["stdout_tail"]
+
+
+def test_on_time_job_keeps_window_intensity():
+    deadline = meteomatics.iso_z(datetime.now(timezone.utc) + timedelta(hours=3))
+    job = scheduler.schedule_and_maybe_run(PY_OK, deadline, 29.69, -95.88, fast_forward=False)
+    planned = meteomatics.parse_iso(job["scheduled_start_iso"])
+    done = scheduler.execute_job(job["id"], now=planned + timedelta(minutes=1))
+    assert done["scheduled_gco2_kwh"] == pytest.approx(job["scheduled_gco2_kwh"])
+    assert "No saving is claimed" not in done["stdout_tail"]
+
+
 # 5. CLI ---------------------------------------------------------------------------------------
 def test_cli_run_queue_report():
     from typer.testing import CliRunner

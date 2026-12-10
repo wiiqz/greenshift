@@ -15,6 +15,9 @@ from .meteomatics import iso_z, parse_iso, utc_now
 log = logging.getLogger(__name__)
 
 FAST_FORWARD_WAIT_SEC = 2.5
+# A queued job that starts later than this after its planned start (for example because the
+# server was down) no longer ran in its clean window, so it is credited with no saving.
+LATE_GRACE = timedelta(minutes=15)
 WORKER_POLL_SEC = 10.0
 
 
@@ -139,10 +142,13 @@ def schedule_job(command: str, deadline_iso: str, lat: float, lon: float,
 
 
 def execute_job(job_id: str, simulated_wait_sec: float = 0.0,
-                on_line: Callable[[str], None] | None = None) -> dict[str, Any] | None:
+                on_line: Callable[[str], None] | None = None,
+                now: datetime | None = None) -> dict[str, Any] | None:
     """Claim a QUEUED job, run it under telemetry and write its Impact Receipt.
 
     Returns the final job dict, or the current row unchanged if another process claimed it first.
+    A non-demo job that starts more than ``LATE_GRACE`` after its planned start still runs, but
+    it is accounted at the run-now intensity (no saving) and its output says why.
     """
     if not db.claim_job(job_id):
         return db.get_job(job_id)
@@ -151,15 +157,25 @@ def execute_job(job_id: str, simulated_wait_sec: float = 0.0,
     try:
         if simulated_wait_sec > 0:
             time.sleep(simulated_wait_sec)
+        started = now or utc_now()
+        planned = parse_iso(job["scheduled_start_iso"])
+        late = not job.get("fast_forward") and started > planned + LATE_GRACE
         result = telemetry.run_with_telemetry(job["command"], on_line=on_line)
-        impact = compute_impact(result.actual_wh, job["baseline_gco2_kwh"], job["scheduled_gco2_kwh"])
+        window_gco2 = job["baseline_gco2_kwh"] if late else job["scheduled_gco2_kwh"]
+        impact = compute_impact(result.actual_wh, job["baseline_gco2_kwh"], window_gco2)
         status = "COMPLETED" if result.returncode == 0 else "FAILED"
+        tail = result.stdout_tail
+        if late:
+            tail = (f"[wattwindow] Started {iso_z(started)}, after its planned window at "
+                    f"{job['scheduled_start_iso']} (deadline {job['deadline_iso']}). "
+                    "No saving is claimed for this run.\n" + tail)
         final = db.update_job(
             job_id,
             status=status,
             actual_wh=result.actual_wh,
+            scheduled_gco2_kwh=window_gco2,
             completed_at=iso_z(utc_now()),
-            stdout_tail=result.stdout_tail,
+            stdout_tail=tail,
             energy_method=result.energy_method,
             duration_sec=result.duration_sec,
             avg_watts=result.avg_watts,
