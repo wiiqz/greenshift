@@ -30,9 +30,22 @@ async function request<T>(path: string, timeoutMs: number, init?: RequestInit): 
   return response.json() as Promise<T>
 }
 
+/**
+ * Show the backtest of the scheduler as it really runs: retrained each month and moving a job only
+ * when the forecast gain beats the 12 g/kWh margin. The plain `backtest` block has no margin.
+ */
+export function withMoveMargin(forecast: ForecastResponse): ForecastResponse {
+  const v = forecast.meta?.validation as unknown as Record<string, any> | undefined
+  const margin = v?.walk_forward_monthly?.backtest_with_move_margin
+  if (v && margin?.['24h']) {
+    v.backtest = { '4h': margin['4h'], '8h': margin['8h'], '12h': margin['12h'], '24h': margin['24h'] }
+  }
+  return forecast
+}
+
 const liveApi: Api = {
   // The first forecast after the server starts also trains the model, which takes a few seconds.
-  forecast: (lat, lon) => request(`/api/forecast?lat=${lat}&lon=${lon}`, 30_000),
+  forecast: (lat, lon) => request<ForecastResponse>(`/api/forecast?lat=${lat}&lon=${lon}`, 30_000).then(withMoveMargin),
   jobs: () => request('/api/jobs', 5_000),
   summary: () => request('/api/impact-summary', 5_000),
   // With fast_forward the server answers once the command has finished.
