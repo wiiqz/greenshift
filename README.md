@@ -15,7 +15,7 @@ The same job causes more or less CO2e depending on when it runs. Over the past y
 Reproduce it with `python -m wattwindow.carbon.evaluate`.
 
 ## Run it
-You need Python 3.11 or newer and Node 22 or newer. No API keys.
+You need Python 3.11 or newer and Node 22.12 or newer. No API keys.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
