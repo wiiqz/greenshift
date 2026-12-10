@@ -121,7 +121,7 @@ def _real_model_summary() -> dict[str, Any] | None:
         log.exception("real carbon model unavailable")
         return None
     return {
-        "training_data": carbon.live.TRAINING_DATA,
+        "training_data": carbon.live.training_data(),
         "region": m["region"],
         "test_hours": m["test"]["hours"],
         "mae": m["mae"],

@@ -1,0 +1,47 @@
+"""The switch rule: a Meteomatics-trained model only replaces the current one if it wins live."""
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from wattwindow.carbon import evaluate_meteomatics as em
+from wattwindow.carbon.model import load
+from wattwindow.carbon.regions import ERCOT
+
+TRAIN_END = pd.Timestamp("2026-07-01", tz="UTC")
+
+
+@pytest.fixture(scope="module")
+def sample():
+    df = load(ERCOT)
+    return df.loc["2026-03-01":"2026-08-31"]
+
+
+def test_identical_weather_keeps_the_current_model(sample):
+    result = em.compare(sample, sample, train_end=TRAIN_END, max_iter=40)
+    assert result["decision"] == "keep_open_meteo"       # equal MAE is not a win
+    assert result["current"]["mae"] == result["meteomatics_on_forecasts"]["mae"]
+    assert result["test"]["hours"] == int((sample.index >= TRAIN_END).sum())
+    assert set(result["current"]["backtest"]) == {"4h", "8h", "12h", "24h"}
+
+
+def test_only_shared_hours_are_used(sample):
+    result = em.compare(sample.iloc[100:], sample, train_end=TRAIN_END, max_iter=40)
+    assert result["shared_hours"] == len(sample) - 100
+
+
+def _fake(mae, saved):
+    return {"mae": mae, "r2": 0.8, "bias": 0.0,
+            "backtest": {k: {"percent_saved": saved} for k in ("4h", "8h", "12h", "24h")}}
+
+
+@pytest.mark.parametrize("live_mae,live_saved,expected", [
+    (20.0, 12.0, "switch_to_meteomatics"),   # better on both
+    (20.0, 10.0, "keep_open_meteo"),         # lower error but saves less CO2e
+    (30.0, 15.0, "keep_open_meteo"),         # saves more but less accurate
+])
+def test_switch_needs_lower_error_and_no_less_saving(sample, monkeypatch, live_mae, live_saved, expected):
+    scores = iter([_fake(25.0, 11.0), _fake(5.0, 30.0), _fake(live_mae, live_saved)])
+    monkeypatch.setattr(em, "_score", lambda *a, **k: next(scores))
+    monkeypatch.setattr(em, "fit", lambda *a, **k: None)
+    assert em.compare(sample, sample, train_end=TRAIN_END)["decision"] == expected

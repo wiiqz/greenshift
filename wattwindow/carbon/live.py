@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from dataclasses import dataclass
@@ -16,12 +17,16 @@ from .dataset import OUT, VARS
 from .model import TARGET, features, load, trained
 from .regions import Region, region_for
 
+log = logging.getLogger(__name__)
+
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 SLOT = timedelta(minutes=15)
 SLOTS = 96
 CACHE_SECONDS = 600
 DATA_SOURCE = "live_open_meteo"
 TRAINING_DATA = "eia930_ercot_2024_2026"
+METEOMATICS_SOURCE = "live_meteomatics"
+METEOMATICS_TRAINING_DATA = "eia930_ercot_meteomatics_2024_2026"
 
 
 class WeatherUnavailable(RuntimeError):
@@ -41,6 +46,39 @@ _cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
 _lock = threading.Lock()
 
 
+@lru_cache(maxsize=1)
+def meteomatics_decision() -> dict | None:
+    """The comparison from `evaluate_meteomatics.py`, only if it said to switch. Without that
+    file, or with "keep_open_meteo", everything runs on Open-Meteo exactly as before."""
+    path = OUT / "metrics_meteomatics.json"
+    if not path.exists():
+        return None
+    result = json.loads(path.read_text())
+    return result if result.get("decision") == "switch_to_meteomatics" else None
+
+
+def training_data() -> str:
+    return METEOMATICS_TRAINING_DATA if meteomatics_decision() else TRAINING_DATA
+
+
+def _model(region: Region):
+    return trained(region, "meteomatics" if meteomatics_decision() else "open_meteo")
+
+
+def _meteomatics_weather(places: list[tuple[str, float, float]]) -> pd.DataFrame | None:
+    from .meteomatics_weather import MeteomaticsUnavailable, forecast
+
+    try:
+        frame = forecast(places)
+    except MeteomaticsUnavailable as exc:
+        # The Meteomatics-trained model was scored on Open-Meteo day-ahead forecasts too, so
+        # falling back keeps it inside the conditions it was tested on.
+        log.warning("Meteomatics forecast failed, using Open-Meteo: %s", exc)
+        return None
+    frame.attrs["data_source"] = METEOMATICS_SOURCE
+    return frame
+
+
 def _weather(region: Region, lat: float, lon: float) -> pd.DataFrame:
     """Hourly forecast for the region's sites and the user's own location (the `_here` columns)."""
     key = (region.key, round(lat, 2), round(lon, 2))
@@ -49,6 +87,12 @@ def _weather(region: Region, lat: float, lon: float) -> pd.DataFrame:
         if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
             return hit[1]
     places = [(s.key, s.lat, s.lon) for s in region.sites] + [("here", key[1], key[2])]
+    if meteomatics_decision():
+        frame = _meteomatics_weather(places)
+        if frame is not None:
+            with _lock:
+                _cache[key] = (time.monotonic(), frame)
+            return frame
     params = {
         "latitude": ",".join(str(p[1]) for p in places),
         "longitude": ",".join(str(p[2]) for p in places),
@@ -80,7 +124,13 @@ def _past_year(region: Region) -> np.ndarray:
 
 @lru_cache(maxsize=1)
 def metrics() -> dict:
-    return json.loads((OUT / "metrics.json").read_text())
+    scores = json.loads((OUT / "metrics.json").read_text())
+    switch = meteomatics_decision()
+    if switch:
+        # Live accuracy of the Meteomatics-trained model = its score on day-ahead forecasts.
+        live = switch["meteomatics_on_forecasts"]
+        scores = {**scores, **{k: live[k] for k in ("mae", "r2", "bias", "backtest")}}
+    return scores
 
 
 def _iso(t: datetime) -> str:
@@ -89,6 +139,10 @@ def _iso(t: datetime) -> str:
 
 def carbon_slots(lat: float, lon: float, now: datetime | None = None) -> list[dict]:
     """96 quarter-hour slots from now. The model is hourly; slots are interpolated between hours."""
+    return _slots(lat, lon, now)[0]
+
+
+def _slots(lat: float, lon: float, now: datetime | None = None) -> tuple[list[dict], str]:
     region = region_for(lat, lon)
     now = now or datetime.now(timezone.utc)
     start = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
@@ -102,11 +156,12 @@ def carbon_slots(lat: float, lon: float, now: datetime | None = None) -> list[di
     def interp(values) -> np.ndarray:
         return np.interp(at, middles, np.asarray(values, dtype=float))
 
-    carbon = interp(trained(region).predict(features(weather, region)))
+    carbon = interp(_model(region).predict(features(weather, region)))
     rad, wind, temp = (interp(weather[f"{v}_here"]) for v in ("rad", "wind", "temp"))
     year = _past_year(region)
     # Score: the share of hours in the past year that were dirtier than this one.
     score = 100 * (1 - np.searchsorted(year, carbon) / len(year))
+    source = weather.attrs.get("data_source", DATA_SOURCE)
     return [
         {
             "timestamp": _iso(t),
@@ -117,7 +172,7 @@ def carbon_slots(lat: float, lon: float, now: datetime | None = None) -> list[di
             "renewable_score": round(float(score[i]), 1),
         }
         for i, t in enumerate(starts)
-    ]
+    ], source
 
 
 def choose_window(slots: list[dict], deadline_hours: float, duration_minutes: int = 60) -> Plan:
@@ -138,16 +193,16 @@ def plan_window(lat: float, lon: float, deadline_hours: float, duration_minutes:
 
 def build_forecast(lat: float, lon: float, now: datetime | None = None) -> dict:
     """The GET /api/forecast response."""
-    slots = carbon_slots(lat, lon, now)
+    slots, source = _slots(lat, lon, now)
     plan, scores = choose_window(slots, deadline_hours=24), metrics()
     return {
         "meta": {
             "lat": lat,
             "lon": lon,
-            "data_source": DATA_SOURCE,
+            "data_source": source,
             "model_mae": scores["mae"],
             "model_r2": scores["r2"],
-            "model_training_data": TRAINING_DATA,
+            "model_training_data": training_data(),
             "region": region_for(lat, lon).name,
             "fallback_reason": None,
             "generated_at": _iso(datetime.now(timezone.utc)),

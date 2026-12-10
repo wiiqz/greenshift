@@ -8,7 +8,7 @@ import pandas as pd
 from pandas.tseries.holiday import USFederalHolidayCalendar
 from sklearn.ensemble import HistGradientBoostingRegressor
 
-from .dataset import OUT
+from .dataset import dataset_path
 from .regions import Region
 
 TARGET = "gco2_kwh"
@@ -16,8 +16,8 @@ TARGET = "gco2_kwh"
 PARAMS = dict(max_iter=700, learning_rate=0.03, max_leaf_nodes=15, min_samples_leaf=40, l2_regularization=1.0)
 
 
-def load(region: Region) -> pd.DataFrame:
-    df = pd.read_csv(OUT / f"{region.key}.csv.gz", index_col="hour_end_utc")
+def load(region: Region, weather: str = "open_meteo") -> pd.DataFrame:
+    df = pd.read_csv(dataset_path(region, weather), index_col="hour_end_utc")
     df.index = pd.to_datetime(df.index, utc=True)
     return df
 
@@ -46,7 +46,7 @@ def fit(df: pd.DataFrame, region: Region, **overrides) -> HistGradientBoostingRe
 
 
 @lru_cache(maxsize=4)
-def trained(region: Region) -> HistGradientBoostingRegressor:
+def trained(region: Region, weather: str = "open_meteo") -> HistGradientBoostingRegressor:
     """The live model, fitted on every hour we have. Takes a few seconds on first use, which
     avoids shipping a pickle that breaks between scikit-learn versions."""
-    return fit(load(region), region)
+    return fit(load(region, weather), region)
