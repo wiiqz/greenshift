@@ -15,7 +15,7 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score
 
 from .dataset import OUT
-from .model import TARGET, features, fit, load
+from .model import EXTRA, TARGET, features, fit, load, predict
 from .regions import ERCOT, Region
 
 TRAIN_END = pd.Timestamp("2026-06-01", tz="UTC")
@@ -53,17 +53,19 @@ def walk_forward(data: pd.DataFrame, region: Region, start: pd.Timestamp = TRAIN
     for month in pd.date_range(start, test.index.max(), freq="MS"):
         chunk = test[(test.index >= month) & (test.index < month + pd.offsets.MonthBegin(1))]
         if len(chunk):
-            model = fit(data[data.index < month], region)
-            parts.append(pd.Series(model.predict(features(chunk, region)), index=chunk.index))
+            model = fit(data[data.index < month], region, extra=EXTRA)
+            parts.append(pd.Series(predict(model, chunk, region), index=chunk.index))
     return pd.concat(parts)
 
 
 def evaluate(region: Region = ERCOT) -> dict:
     data = load(region)
     train, test = data[data.index < TRAIN_END], data[data.index >= TRAIN_END]
-    model = fit(train, region)
+    model = fit(train, region, extra=EXTRA)
     actual = test[TARGET]
-    predicted = pd.Series(model.predict(features(test, region)), index=test.index)
+    predicted = pd.Series(predict(model, test, region), index=test.index)
+    # The same model without the ECMWF inputs: what the live service falls back to.
+    single = pd.Series(predict(fit(train, region), test, region), index=test.index)
 
     yesterday = data[TARGET].asfreq("h").shift(24).reindex(test.index)
     has_yesterday = yesterday.notna()
@@ -78,6 +80,8 @@ def evaluate(region: Region = ERCOT) -> dict:
         "mae": round(mean_absolute_error(actual, predicted), 1),
         "r2": round(r2_score(actual, predicted), 3),
         "bias": round(float((predicted - actual).mean()), 1),
+        "extra_weather_models": list(EXTRA),
+        "mae_without_extra_weather_models": round(mean_absolute_error(actual, single), 1),
         "mae_same_hour_yesterday": round(
             mean_absolute_error(actual[has_yesterday], yesterday[has_yesterday]), 1),
         "mae_fixed_timetable": round(mean_absolute_error(actual, timetable), 1),

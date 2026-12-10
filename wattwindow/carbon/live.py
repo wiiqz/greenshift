@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .dataset import OUT, VARS
-from .model import TARGET, features, load, trained
+from .model import EXTRA, TARGET, has_extra, load, predict, trained
 from .regions import Region, region_for
 
 log = logging.getLogger(__name__)
@@ -61,8 +61,34 @@ def training_data() -> str:
     return METEOMATICS_TRAINING_DATA if meteomatics_decision() else TRAINING_DATA
 
 
-def _model(region: Region):
-    return trained(region, "meteomatics" if meteomatics_decision() else "open_meteo")
+def _model(region: Region, weather: pd.DataFrame):
+    """The ECMWF-augmented model when the ECMWF forecast arrived, else the single-forecast one."""
+    source = "meteomatics" if meteomatics_decision() else "open_meteo"
+    return trained(region, source, EXTRA if has_extra(weather, region) else ())
+
+
+def _ecmwf(region: Region) -> pd.DataFrame | None:
+    """ECMWF IFS forecasts for the region's sites, as `rad_ec_<site>` etc.; None if unavailable."""
+    params = {
+        "latitude": ",".join(str(s.lat) for s in region.sites),
+        "longitude": ",".join(str(s.lon) for s in region.sites),
+        "hourly": ",".join(VARS), "wind_speed_unit": "ms", "past_days": 1, "forecast_days": 3,
+        "models": "ecmwf_ifs025",
+    }
+    try:
+        r = httpx.get(FORECAST_URL, params=params, timeout=8)
+        r.raise_for_status()
+        columns = {}
+        for site, place in zip(region.sites, r.json(), strict=True):
+            hourly = place["hourly"]
+            index = pd.to_datetime(hourly["time"], utc=True)
+            for var, short in VARS.items():
+                v = pd.Series(hourly[var], index=index, dtype=float)
+                columns[f"{short}_ec_{site.key}"] = v if short == "rad" else (v + v.shift(1)) / 2
+        return pd.DataFrame(columns)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        log.warning("ECMWF forecast unavailable, using the single-forecast model: %s", exc)
+        return None
 
 
 def _meteomatics_weather(places: list[tuple[str, float, float]]) -> pd.DataFrame | None:
@@ -112,6 +138,9 @@ def _weather(region: Region, lat: float, lon: float) -> pd.DataFrame:
         frame = pd.DataFrame(columns).dropna()
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         raise WeatherUnavailable(f"Open-Meteo forecast failed: {type(exc).__name__}") from exc
+    ec = _ecmwf(region)
+    if ec is not None:
+        frame = frame.join(ec, how="left")
     with _lock:
         _cache[key] = (time.monotonic(), frame)
     return frame
@@ -142,7 +171,7 @@ def carbon_slots(lat: float, lon: float, now: datetime | None = None) -> list[di
     return _slots(lat, lon, now)[0]
 
 
-def _slots(lat: float, lon: float, now: datetime | None = None) -> tuple[list[dict], str]:
+def _slots(lat: float, lon: float, now: datetime | None = None) -> tuple[list[dict], str, bool]:
     region = region_for(lat, lon)
     now = now or datetime.now(timezone.utc)
     start = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
@@ -156,12 +185,14 @@ def _slots(lat: float, lon: float, now: datetime | None = None) -> tuple[list[di
     def interp(values) -> np.ndarray:
         return np.interp(at, middles, np.asarray(values, dtype=float))
 
-    carbon = interp(_model(region).predict(features(weather, region)))
+    model = _model(region, weather)
+    carbon = interp(predict(model, weather, region))
     rad, wind, temp = (interp(weather[f"{v}_here"]) for v in ("rad", "wind", "temp"))
     year = _past_year(region)
     # Score: the share of hours in the past year that were dirtier than this one.
     score = 100 * (1 - np.searchsorted(year, carbon) / len(year))
     source = weather.attrs.get("data_source", DATA_SOURCE)
+    single = bool(EXTRA) and not getattr(model, "extra", ())  # ECMWF missing: fallback model ran
     return [
         {
             "timestamp": _iso(t),
@@ -172,7 +203,7 @@ def _slots(lat: float, lon: float, now: datetime | None = None) -> tuple[list[di
             "renewable_score": round(float(score[i]), 1),
         }
         for i, t in enumerate(starts)
-    ], source
+    ], source, single
 
 
 def choose_window(slots: list[dict], deadline_hours: float, duration_minutes: int = 60) -> Plan:
@@ -193,18 +224,20 @@ def plan_window(lat: float, lon: float, deadline_hours: float, duration_minutes:
 
 def build_forecast(lat: float, lon: float, now: datetime | None = None) -> dict:
     """The GET /api/forecast response."""
-    slots, source = _slots(lat, lon, now)
+    slots, source, single = _slots(lat, lon, now)
     plan, scores = choose_window(slots, deadline_hours=24), metrics()
+    mae = scores.get("mae_without_extra_weather_models", scores["mae"]) if single else scores["mae"]
     return {
         "meta": {
             "lat": lat,
             "lon": lon,
             "data_source": source,
-            "model_mae": scores["mae"],
+            "model_mae": mae,
             "model_r2": scores["r2"],
             "model_training_data": training_data(),
             "region": region_for(lat, lon).name,
-            "fallback_reason": None,
+            "fallback_reason": ("ECMWF forecast unavailable, so the single-forecast model ran "
+                                f"(MAE {mae})") if single else None,
             "generated_at": _iso(datetime.now(timezone.utc)),
             "validation": scores,
         },
