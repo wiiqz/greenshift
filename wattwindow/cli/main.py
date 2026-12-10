@@ -161,8 +161,8 @@ def train_model() -> None:
 
 @app.command()
 def forecast(
-    lat: float = typer.Option(config.DEFAULT_LAT, help="Latitude"),
-    lon: float = typer.Option(config.DEFAULT_LON, help="Longitude"),
+    lat: float = typer.Option(config.DEFAULT_LAT, help="Latitude (ERCOT / Texas only)"),
+    lon: float = typer.Option(config.DEFAULT_LON, help="Longitude (ERCOT / Texas only)"),
     every: int = typer.Option(4, help="Show every Nth 15-minute slot"),
 ) -> None:
     """Show the 24-hour carbon-intensity forecast and the cleanest window."""
@@ -195,8 +195,8 @@ def run(
     command: List[str] = typer.Argument(..., help="The command to run, e.g. python train.py"),
     by: Optional[str] = typer.Option(None, "--by", help="Deadline: HH:MM (next occurrence, local) or ISO timestamp"),
     hours: Optional[float] = typer.Option(None, "--hours", help="Deadline as hours from now (default 8)"),
-    lat: float = typer.Option(config.DEFAULT_LAT, "--lat"),
-    lon: float = typer.Option(config.DEFAULT_LON, "--lon"),
+    lat: float = typer.Option(config.DEFAULT_LAT, "--lat", help="Latitude (ERCOT / Texas only)"),
+    lon: float = typer.Option(config.DEFAULT_LON, "--lon", help="Longitude (ERCOT / Texas only)"),
     fast_forward: bool = typer.Option(False, "--fast-forward", help="Demo: simulate the wait and run now"),
     urgent: bool = typer.Option(False, "--urgent", help="Latency-critical: run immediately, no deferral"),
 ) -> None:
