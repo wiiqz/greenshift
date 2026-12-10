@@ -114,7 +114,7 @@
   .method-list button { min-height: 44px; padding: 6px 8px; border-radius: 8px; text-align: left; font-weight: 500; color: var(--color-mute); transition: background-color 0.12s ease, color 0.12s ease; }
   .method-list button:hover { background: var(--color-sunken); color: var(--color-ink); }
   .method-text { padding: 20px 16px 28px; font-size: var(--text-prose); line-height: 1.625rem; }
-  .method-text > section { max-width: 36rem; margin-inline: auto; scroll-margin-top: 20px; } /* about 68 characters */
+  .method-text > section { max-width: 32rem; margin-inline: auto; scroll-margin-top: 20px; } /* at most 85 characters a line */
   .method-text > section + section { margin-top: 2.25rem; }
   .method-text h2 { margin-bottom: 0.5rem; font: 600 var(--text-headline) / var(--text-headline--line-height) var(--font-display); letter-spacing: -0.02em; outline: none; overflow-wrap: anywhere; }
   .method-text p + p { margin-top: 0.875rem; }

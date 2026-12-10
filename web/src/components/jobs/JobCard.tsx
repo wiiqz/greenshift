@@ -5,7 +5,7 @@ import type { Job } from '../../types'
 import type { Plan } from '../../window'
 import { BlankReceipt, Receipt } from '../impact/Receipt'
 import { Swap, still } from '../ui'
-import { Again, Elapsed, countdown, finishBy, isOver, statusOf, useMinute } from './status'
+import { Again, Elapsed, countdown, finishBy, isOver, statusOf, toEnd, useMinute } from './status'
 import { depart, type Trip } from './travel'
 import './jobs.css'
 import type { JobFlow, Shown } from './useJobFlow'
@@ -217,7 +217,7 @@ function Failed({ flow, job }: { flow: JobFlow; job: Job }) {
     <>
       <Head title={<span className="flex items-center gap-1.5 text-danger"><X aria-hidden className="size-4" />Failed</span>} tag={job.fast_forward && 'Demo'} note={job.completed_at && `Stopped ${when(job.completed_at)}`} />
       <p className="job-command" title={job.command}>{job.command}</p>
-      <pre tabIndex={0} aria-label="Output" className="jc-output">{job.stdout_tail.trim() || 'The command printed nothing.'}</pre>
+      <pre ref={toEnd} tabIndex={0} aria-label="Output" className="jc-output">{job.stdout_tail.trim() || 'The command printed nothing.'}</pre>
       <div className="jc-actions"><Again flow={flow} command={job.command} /></div>
     </>
   )

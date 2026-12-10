@@ -10,14 +10,14 @@ Two pages: the landing page at `/` (Persuade) and the dashboard at `/app/` (Oper
 - **Type-led.** "Wait for the window" at 12.4vw. The second o opens to 1.85 em, full of yellow, and a yellow shaft falls from it onto 12:15 PM. Then the yellow draws back to its own hour and the o shows the sky of the hours behind it.
 - **Stage:** 48 slats across one day. Each shows the recorded forecast for its half hour: the cleaner the hour, the higher and whiter the light.
 - **Onset, 2.2 s, cause before effect:** the light rises, `train.py` walks from midnight to 12:15 PM with the time above it, its arrival opens the o, and the light falls on it. Nothing blocks the button or the scroll.
-- **At rest:** two more jobs from the dashboard's presets, `pytest -q` and `ffmpeg`, walk in at 6 and 10.5 s and stack in the same beam. Then it stays still.
+- **At rest:** two more jobs from the dashboard's presets, `pytest -q` and `ffmpeg`, walk in one after the other, the first at 6 s, and stack in the same beam. Then it stays still.
 - **Still:** reduced motion shows the last frame.
 
 ## The shot: hero to year
 One rendered camera move, scrubbed by native scroll and reversible (`film/`, Blender Cycles, 120 frames). The hero's wall turns out to stand in a room. Its floor is the past year: 8,760 blocks, one per hour, whose heights are the measured data. `train.py` comes down the beam and walks over the days, each day's cleanest hour lights up behind it, and the camera rises until the floor lies flat as the live chart.
 - **Seams:** frame 0 lies on the live hero and the last frame lies on the live chart, at any desktop size. Text, light and chart are live before and after.
 - **Weight:** 7.0 MB at 1920 px or 3.8 MB at 1200 px, keyframes first. Phones get the 1200 px set up to frame 73, where their version ends.
-- **Still:** three frames that change with the scroll, on a shorter stage. If the frames fail to load, the hero's light stays and the chart appears by itself.
+- **Still:** three frames that change with the scroll, on a shorter stage. If the frames fail to load, or without JavaScript, the hero is one screen and the year follows it.
 
 ## What moves by itself
 Each piece is caused by something, ends by itself, stops for good when the visitor touches its section, and obeys Pause motion. One queue (`src/landing/lib/baton.js`) plays these one at a time, while their section is on screen:
@@ -32,7 +32,7 @@ Each piece is caused by something, ends by itself, stops for good when the visit
 Outside the queue: the hero's two later jobs; the receipt, which prints when its panel lands, then window light crosses it three times; and the replayed jobs in Results, which sort themselves through the four deadlines in 8 s as soon as their chart is on screen, even while scrolling, so nobody reads an unsorted pile.
 
 ## Element plan
-Intensity: Required plan (a dashboard's marketing page), above its 4 to 8 because William asked for at least 10
+Intensity: Required plan (a dashboard's marketing page), above its 4 to 8 because the brief asked for at least 10
 Moments: home: frame-scrubber, card-motion
 
 | Element | Page / section | Template | Why it is earned here | Phone · reduced motion |
@@ -74,7 +74,9 @@ Pricing, sign-up, changelog, testimonials, logos and an offer with a named perso
 
 **Reading this as:** an Operate dashboard for students and researchers with compute jobs that can wait, with a precise language, on its own tokens.
 **The one question:** when should my job run, and how much CO2e does waiting avoid?
-**Strong panel:** the 24-hour carbon forecast. Each bar is a quarter hour. The chosen hour is yellow, and it moves as you change the deadline.
+**Strong panel:** the 24-hour carbon forecast. Each bar is a quarter hour. The chosen hour is one yellow column through the carbon, sun and wind charts and the deadline slider, and it moves as you change the deadline.
+**Shape:** a bento of 12 columns and 6 rows that fills a desktop screen. Forecast, New job, job card, Grid now, CO2e avoided, Jobs. Jobs opens over the whole grid and closes back into its tile. On phones it is one column in the order of use.
+**One job is one card:** the command leaves the form as a card, waits or runs in the job tile with the two grid figures it was chosen by, and the receipt prints over it, line for line. The total moves after that.
 
 ## World
 Control room, dispatch board, strip chart, Gulf sky, noon sun, wind farm, transmission line, quarter-hour meter.
@@ -88,15 +90,19 @@ Control room, dispatch board, strip chart, Gulf sky, noon sun, wind farm, transm
 | Ink / mute | `#0B2E3A` / `#4C626B` | Base hue, near-black and mid |
 | Type | Red Hat Text | Drawn for software interfaces. Its tabular figures change only the digits; Schibsted Grotesk, tried first, also widened points and colons ("12 : 15"). System mono for commands and logs only |
 | Scale | 14 px x 1.2: 12, 14, 16.8, 20.2, 24.2, 29 | `product-ui.md` section 3 |
-| Motion | 160-200 ms, state changes only | No load choreography |
+| Motion | 100-420 ms, caused by an action or a new state | No load choreography. The only loops: the strip's slats brighten and dim by at most 8% over 8 s, and a line passes while a job runs. Both obey Pause motion and reduced motion |
 
 ## Dashboard elements
 | Element | Where | Why |
 |---|---|---|
 | `forecast-strip` (kind: data) | Schedule | The meter's quarter hours, with the noon sun picked out |
-| `deadline-slider` (kind: control) | Schedule | Moves the window on the strip under the hand |
+| `deadline-slider` (kind: control) | Schedule | Moves the window on the strip under the hand, then settles on the hour |
+| Job card (kind: cards) | Schedule | One job from command to receipt, in one place |
+| Jobs tile (kind: list) | Schedule | Four rows that open into the full table with each job's output |
+| Backtest table (kind: data) | Impact | Picking a deadline changes the headline and the campus estimate with it |
+| Receipts (kind: cards) | Impact | The same print as the job card; new ones print when they are first seen |
 
-Moments: dragging the deadline and watching the yellow hour jump.
+Moments: dragging the deadline and watching the yellow hour jump; a job turning into its receipt.
 
 ## Where the skill overrides `FRONTEND_SPEC.md`
 | Spec | Built | Rule |
@@ -106,7 +112,7 @@ Moments: dragging the deadline and watching the yellow hour jump.
 | Zap + Leaf logo | A strip with one lit bar | ai-tells |
 | Devpost drawer | Method page | Inline before modal |
 | `max(50, ...)` floor on savings | The backtest's real average | Rule 12 |
-| "Verified" receipts | "Projected" or "Realised", "measured" or "estimated" | Rule 12 |
+| "Verified" receipts | "Projected saving" or "Saving", and "measured", "estimated" or "placeholder" energy | Rule 12 |
 | "Transcode" preset that only prints a message | A real 4K H.265 encode | Rule 12 |
 | San Francisco preset | Dallas | We have no model that works for California |
 
@@ -122,11 +128,18 @@ Moments: dragging the deadline and watching the yellow hour jump.
 | Power per machine | 77 W, adjustable | Assumption, stated in the UI: 12 W idle + 65 W processor, the same figure `telemetry` and `wattwindow report` use. Replaces the spec's 250 W, which has no source |
 
 ## Checks, Dec 10, 2026
-**Run and passing:** build and types; `smoke-test` on all three views (plain, MOBILE, REDUCED, NOGL); `tells-scan --profile product` 1.5; `contrast-pairs`; `layout-defects`; `page-checks`; `break-test`; widths 320 to 1920 and 200% text; keyboard pass; README followed word for word in a fresh clone; a demo job, a queued job, a failed job and an unsupported location against the live API.
+**Production build, both pages:** types; `smoke-test` (plain, MOBILE, REDUCED, NOGL); `layout-defects` 0 FAIL on the landing page and Schedule.
+**Landing:** `element-check` in the same four modes; `page-checks` 0 FAIL; 60 frames a second through the shot at 1440x900 in headless Chrome; menu links, a direct link to `#year`, pausing halfway through the shot, missing frames and no JavaScript.
+**Dashboard:** the job card waiting, running and done at six sizes from 320 to 1920 px; keyboard and shortcuts; a sweep of 26 widths; loading, failed, backup-model and sample states; three real demo jobs against an API with its own database.
 
 **Tells kept, with reasons**
-- 10.9, small text over budget: an Operate surface needs its axis, unit and column labels (`product-ui.md` section 3).
+- Landing, weighted 3 (the limit is 2). 10.2: the deadline list is data, four deadlines and their measured cuts. 28.3 and 30.4: the hero's time axis and the hour ticks label real hours. 28.6: the closing title is cut by the horizon, which is the section's idea.
+- Landing, `motion-check` 1 FAIL, "frozen slide" on the close: its horizon starts below the screen, so what slides in is plain night with its words.
+- Dashboard, weighted 1. 10.9, small text over budget: an Operate surface needs its axis, unit and column labels (`product-ui.md` section 3).
 - dataviz `validate_palette` on yellow and light blue over the panel: colour-blind separation, normal vision and contrast pass. Its lightness and chroma rules fail, but they are for telling several series apart, and this is one series with one highlight.
-- 33.5, soft 404: the Vite dev server answers every path with the app. There are no paths to miss, because views use the hash.
 
-**Not run:** finish review by a fresh agent, the owner's eye, Safari, Firefox, real phones, Lighthouse, and screens for very long job lists and the backup model.
+**Known gaps**
+- `break-test` fails on the landing page for swapped-in headline text, right-to-left and 200% text, and on the dashboard for right-to-left. The site is in English only.
+- Text doubled by the browser's font setting still runs past some tiles on a 320 px phone.
+
+**Not run:** the owner's eye, Safari, Firefox, real phones, a screen reader, Lighthouse.

@@ -5,7 +5,7 @@ import { energyMethod, grams, percent, wattHours, when, whole } from '../../form
 import type { ForecastSlot, Job } from '../../types'
 import { chooseWindow } from '../../window'
 import { Co2e, Roll, Swap, still } from '../ui'
-import { Again, Elapsed, STATUS, finishBy, inOrder, isOver, statusOf } from './status'
+import { Again, Elapsed, STATUS, finishBy, inOrder, isOver, statusOf, toEnd } from './status'
 import './jobs.css'
 import type { JobFlow } from './useJobFlow'
 
@@ -287,7 +287,7 @@ function Details({ flow, job, onClose }: { flow: JobFlow; job: Job; onClose: () 
         {facts.map(([k, v]) => <Fragment key={k}><dt className="text-mute">{k}</dt><dd>{v}</dd></Fragment>)}
       </dl>
       {isOver(job)
-        ? <pre tabIndex={0} aria-label="Output" className="jc-output">{job.stdout_tail.trim() || 'The command printed nothing.'}</pre>
+        ? <pre key={job.id} ref={toEnd} tabIndex={0} aria-label="Output" className="jc-output">{job.stdout_tail.trim() || 'The command printed nothing.'}</pre>
         : <p className="text-mute">Its output appears here when it ends.</p>}
       {isOver(job) && <div><Again flow={flow} command={job.command} onUse={onClose} /></div>}
     </div>

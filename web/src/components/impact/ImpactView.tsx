@@ -90,7 +90,7 @@ function BacktestTile({ v, deadline, onPick, saved }: { v: Validation; deadline:
       <h2 id="backtest" className="font-display text-answer font-semibold max-md:text-[2.175rem]">
         Jobs that could wait {wait(deadline)} <span className="md:block">caused {percent(saved)} less <Co2e /></span>
       </h2>
-      <p className="mt-3 max-w-[76ch] text-on-base-mute lg:text-prose">
+      <p className="mt-3 max-w-[56ch] text-on-base-mute lg:text-prose">
         We replayed {utcDate(v.test.from)} to {utcDate(v.test.to)}, months the model never trained on. A one-hour job was
         submitted every hour, the model picked its start from day-ahead weather forecasts, and we scored that pick with the
         power plants that actually ran.
@@ -120,7 +120,7 @@ function BacktestTile({ v, deadline, onPick, saved }: { v: Validation; deadline:
           )
         })}
       </div>
-      <p className="mt-3 max-w-[80ch] text-on-base-mute">
+      <p className="mt-3 max-w-[70ch] text-on-base-mute">
         The fixed timetable always picks the hour that is usually cleanest for that month. It gets close, so most of the cut
         comes from being willing to wait, and the forecast adds the rest.
       </p>

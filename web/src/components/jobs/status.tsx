@@ -69,3 +69,6 @@ export function countdown(ms: number) {
 export function Again({ flow, command, onUse }: { flow: JobFlow; command: string; onUse?: () => void }) {
   return <button type="button" className="chip" onClick={() => { onUse?.(); flow.reuse(command) }}>Use this command again</button>
 }
+
+/** A long output opens at its end, where the error or the result is. */
+export const toEnd = (output: HTMLElement | null) => { if (output) output.scrollTop = output.scrollHeight }
