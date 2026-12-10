@@ -18,6 +18,13 @@ TARGET = "gco2_kwh"
 # (retrained monthly) with no loss of CO2e saved. See `multimodel.py`.
 EXTRA = ("ec",)
 # Chosen on Dec 2025 - May 2026, before the test period was looked at.
+# Only delay a job when the forecast says the later window is at least this much cleaner
+# (g CO2e/kWh) than running now. Forecast differences smaller than this are mostly forecast
+# error, and acting on them makes jobs dirtier as often as cleaner. Chosen on Jan-May 2026
+# (before the test window): the largest margin that kept CO2e saved within 0.05 points at
+# every deadline; it cut jobs made dirtier there from 14.3/12.7/10.4/8.6% to 5.1/5.9/5.2/4.9%.
+MOVE_MARGIN = 12.0
+
 PARAMS = dict(max_iter=700, learning_rate=0.03, max_leaf_nodes=15, min_samples_leaf=40, l2_regularization=1.0)
 
 
