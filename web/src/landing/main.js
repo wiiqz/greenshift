@@ -12,7 +12,7 @@ import { mount as close } from './sections/close/index.js'
 
 const sections = { nav, hero, year, film, try: tryIt, job, results, lab, questions, close }
 for (const [name, mount] of Object.entries(sections)) {
-  const root = document.querySelector(`[data-section="${name}"], [data-nav="${name}"]`) ?? (name === 'nav' ? document.querySelector('[data-element="MO-06"]') : null)
+  const root = document.querySelector(`[data-section="${name}"], [data-nav="${name}"]`) ?? (name === 'nav' ? document.querySelector('header.nav') : null)
   if (!root) { console.error(`Section "${name}" is missing from the page`); continue }
   try { mount(root) } catch (error) { console.error(`Section "${name}" failed to start`, error) }
 }

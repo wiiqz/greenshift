@@ -41,7 +41,7 @@
 .skip { position: fixed; left: 16px; top: -80px; z-index: 60; background: var(--color-ink); color: var(--color-ground); padding: 12px 18px; border-radius: 999px; }
 .skip:focus { top: 16px; }
 
-/* Rolling button (I4-C10, studio-web hover-kit): hover or focus rolls the box up to a face that says what happens next.
+/* Rolling button: hover or focus rolls the box up to a face that says what happens next.
    No tap gate: on touch the first tap follows the link. --roll-w sets the width, data-face="base" is the fill on light ground. */
 .hk-roll { --roll-w: 14.75rem; --roll-h: 3.75rem; --face: var(--color-ground); --face-ink: var(--color-ink); --next: var(--sky); --next-ink: var(--color-ink);
   display: inline-block; width: var(--roll-w); max-width: 100%; height: var(--roll-h); perspective: 700px; border-radius: 12px; text-decoration: none; }

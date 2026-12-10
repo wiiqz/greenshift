@@ -1,4 +1,4 @@
-/* nav (MO-06, after studio-web replicas/MO): highlight wipe, and a bar that takes the tone of the section under it.
+/* nav: highlight wipe, and a bar that takes the tone of the section under it.
    Where two sections meet inside the bar, the bar is cut at that line: --seam is its distance from the bar's top, the plain
    colours belong to the section above it, the -2 colours to the one below. So no word is ever caught half changed.
    Everything in the bar is a 44 px box on one line, which is what lets one --seam serve them all. */
@@ -34,7 +34,7 @@
 .nav :is(a, button):focus-visible { outline-offset: 0; border-radius: 10px; }
 .nav :is(a, button):active { opacity: 0.8; }
 
-/* motion switch (I3-08, studio-web visitor-controls): the icon says what a press will do */
+/* motion switch: the icon says what a press will do */
 .ms-pill { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; font-size: var(--t-small); }
 .ms-pill::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border: 1px solid var(--color-control); border-radius: 999px; transition: border-color 0.16s; }
 .ms-pill:hover::before { border-color: var(--ink); }

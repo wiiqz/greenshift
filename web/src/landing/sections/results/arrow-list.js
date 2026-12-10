@@ -1,4 +1,4 @@
-// From studio-web templates/arrow-list (P2-3, MIT): an arrow walks to the active word on a critically damped spring (9/s),
+// An arrow walks to the active word on a critically damped spring (9/s),
 // the word's letters slide right to make room, the last letter first, and the other words fade by distance.
 // Ours is not pinned to the scroll: go(i) sets the word, and a press on a word calls onPick(i). go(-1) is "none yet".
 // Where the words sit side by side (phones), the same arrow is the switch's thumb and the letters stay put.

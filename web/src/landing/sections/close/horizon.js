@@ -1,4 +1,4 @@
-// Horizon that flattens (I6-A2, studio-web templates/replicas/I6-A2): a night section ends in a curved horizon with a thin
+// Horizon that flattens: a night section ends in a curved horizon with a thin
 // pale rim and a band of light under it. As it rises its curve flattens (the sagitta shrinks with its height), so progress
 // is carried by curvature as well as position. The band keeps its depth and the rim its width: nothing is flown through.
 // Ours: the light runs white, sky and back to the page, the sun is one narrow yellow band, and it is seen through the

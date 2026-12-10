@@ -1,4 +1,4 @@
-// states.js — the four states of one WattWindow job, in studio-web's ui-morph state format.
+// states.js — the four states of one WattWindow job, in ui-morph's state format.
 //   dur       seconds the state owns on the timeline
 //   phase(n)  the shape's geometry: w, h, r, tone ('base' | 'ink'), fill (share of the stage it takes), dy (px below the
 //             middle), box (what must fit on the stage when that is more than the shape). n = the narrow stage: { w } is the widest it may be

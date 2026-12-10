@@ -1,4 +1,4 @@
-// From studio-web templates/replicas/I7-C2 (after the chapter headlines on rivian.com/r2; our code). The acting letter is the
+// After the chapter headlines on rivian.com/r2 (our code). The acting letter is the
 // real "o": its halves are clipped and pulled apart, and bars of its own measured stroke fill the gap, so frame 0 is the
 // font's o exactly. Here Here the o of "window" opens full of the clean hour's yellow, which then draws back to its own hour and leaves the sky.
 

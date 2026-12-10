@@ -1,4 +1,4 @@
-/* pt-vt: a window blind between / and /app/ (cross-document view transition, after studio-web page-transitions/view-transitions).
+/* pt-vt: a window blind between / and /app/ (cross-document view transition).
    Six vertical slats part, then rise one after another: the page behind shows through. <html data-blind="down"> on the arriving
    page lowers it over the old page instead. 0.65 s. Both pages need it linked from <head>, and the opt-in rule below repeated in an
    inline <style> before it: when the rule only comes from a file, Chrome (159) drops about half the transitions on a slow load. */

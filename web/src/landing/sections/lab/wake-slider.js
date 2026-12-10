@@ -1,4 +1,4 @@
-/* Wake slider, from studio-web templates/handfeel/elements/wake-slider.
+/* Wake slider.
    Ported from Bencho's "Wake slider" by Lorenzo Cabra (github.com/cabralorenzo/bencho, MIT, (c) 2026 Lorenzo Cabra; see
    web/public/LICENSE-bencho.txt). Thin bars, solid up to the value. When the value sweeps past a bar it takes energy from the speed of
    the hand, and every bar loses energy at the same rate, so the bars crossed longest ago have fallen furthest. That falloff

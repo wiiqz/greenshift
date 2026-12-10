@@ -1,4 +1,4 @@
-/* From studio-web templates/card-motion, formations. The scene is the plot: its floor is the axis, and every slip starts from the floor's left end. */
+/* Card formations. The scene is the plot: its floor is the axis, and every slip starts from the floor's left end. */
 .cm-f-scene { position: relative; height: var(--pile); }
 .cm-f-deck { list-style: none; position: absolute; inset: 0; }
 .cm-f-card { position: absolute; left: 0; bottom: 0; width: var(--cw); height: var(--ch); will-change: transform; }

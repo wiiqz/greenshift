@@ -1,4 +1,4 @@
-// From studio-web templates/card-motion, `formations` (I4-V2, MIT): one deck re-forms into arrangements, each card going from
+// `formations`: one deck re-forms into arrangements, each card going from
 // where it is right now to its new pose, so a change can be interrupted at any point. 900 ms, 18 ms apart.
 // Ours: arrange(box) returns a pose per card { x, y (px from the floor's left end), r (deg), z, pile }. Only cards that
 // change pile take a turn in the stagger and lift off the page; the rest of a pile closes up under them.

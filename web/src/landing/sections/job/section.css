@@ -1,4 +1,4 @@
-/* ui-morph (studio-web), scroll mode: a pinned stage down the right, one written step beside each state. */
+/* ui-morph, scroll mode: a pinned stage down the right, one written step beside each state. */
 .job { position: relative; --job-stage: 58%; --um-base: var(--color-base); --um-ink: var(--color-ink); }
 .job__title, .job__steps { width: calc(100% - var(--job-stage)); padding-inline: var(--pad) clamp(16px, 3vw, 56px); }
 /* the heading and the first step share the first screen: one at its top, one at its foot */

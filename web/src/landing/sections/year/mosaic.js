@@ -1,4 +1,4 @@
-// I3-23 A picture made of the records (studio-web templates/record-mosaic, after Fifty Thousand Names by Leo Scarin).
+// A picture made of the records (after Fifty Thousand Names by Leo Scarin).
 // Same parts: one canvas cell per record, hit-testing by arithmetic over an Int32Array, a ring, a card, keys that walk it.
 // Ours is a fixed grid instead of a sorted sweep: one line per day, one step per hour. Lines run left to right, or top to
 // bottom when turned() is true. A new order moves whole lines. The line being read is drawn wider, over its neighbours.
