@@ -35,7 +35,24 @@ Open http://localhost:5173. The first forecast takes a few seconds because the m
 
 `POST /api/jobs` runs shell commands on your computer, so keep the API on `127.0.0.1`.
 
+On Windows (PowerShell), create the environment with `py -m venv .venv` and activate it with `.venv\Scripts\Activate.ps1`. If `pip install` fails with a long-path error, create the virtual environment in a short folder such as `C:\venvs\wattwindow`.
+
 Run the tests with `pytest`.
+
+## Command line
+The same scheduler wraps any command:
+
+```bash
+wattwindow run --by 08:00 python train.py       # waits for the cleanest hour that finishes by 8 AM, then runs it
+wattwindow run --hours 12 make test              # deadline as hours from now
+wattwindow run --urgent ./backup.sh              # latency-critical: runs now, no deferral
+wattwindow run --by 14:00 --fast-forward python examples/sample_workload.py   # demo: runs now, saving is projected
+wattwindow forecast                              # the next 24 hours and the cleanest window
+wattwindow queue                                 # every job and its saving
+wattwindow report -o impact.md                   # Markdown impact report from the job ledger
+```
+
+Each finished job prints an Impact Receipt with the grid intensity now and in the chosen window, the job's energy, and the CO2e it avoided. While a job waits, pressing Ctrl+C leaves it queued, and the API's worker runs it on time.
 
 ## How it works
 | Part | Where |
