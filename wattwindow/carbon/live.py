@@ -62,9 +62,13 @@ def training_data() -> str:
 
 
 def _model(region: Region, weather: pd.DataFrame):
-    """The ECMWF-augmented model when the ECMWF forecast arrived, else the single-forecast one."""
-    source = "meteomatics" if meteomatics_decision() else "open_meteo"
-    return trained(region, source, EXTRA if has_extra(weather, region) else ())
+    """The ECMWF-augmented model when the ECMWF forecast covers every hour used, else the
+    single-forecast one. A Meteomatics-trained model never takes ECMWF inputs: that pairing
+    was not evaluated."""
+    if meteomatics_decision():
+        return trained(region, "meteomatics", ())
+    complete = has_extra(weather, region) and bool(weather.filter(like="_ec_").notna().all(axis=None))
+    return trained(region, "open_meteo", EXTRA if complete else ())
 
 
 def _ecmwf(region: Region) -> pd.DataFrame | None:
@@ -158,7 +162,10 @@ def metrics() -> dict:
     if switch:
         # Live accuracy of the Meteomatics-trained model = its score on day-ahead forecasts.
         live = switch["meteomatics_on_forecasts"]
-        scores = {**scores, **{k: live[k] for k in ("mae", "r2", "bias", "backtest")}}
+        scores = {k: v for k, v in scores.items() if k not in (
+            "extra_weather_models", "mae_without_extra_weather_models",
+            "without_extra_weather_models", "walk_forward_monthly")}  # Open-Meteo-model scores
+        scores.update({k: live[k] for k in ("mae", "r2", "bias", "backtest")})
     return scores
 
 
@@ -185,14 +192,17 @@ def _slots(lat: float, lon: float, now: datetime | None = None) -> tuple[list[di
     def interp(values) -> np.ndarray:
         return np.interp(at, middles, np.asarray(values, dtype=float))
 
-    model = _model(region, weather)
+    # Only the hours the 96 slots interpolate between decide whether the ECMWF model can run.
+    used = (middles >= at[0] - 3600) & (middles <= at[-1] + 3600)
+    model = _model(region, weather[used])
     carbon = interp(predict(model, weather, region))
     rad, wind, temp = (interp(weather[f"{v}_here"]) for v in ("rad", "wind", "temp"))
     year = _past_year(region)
     # Score: the share of hours in the past year that were dirtier than this one.
     score = 100 * (1 - np.searchsorted(year, carbon) / len(year))
     source = weather.attrs.get("data_source", DATA_SOURCE)
-    single = bool(EXTRA) and not getattr(model, "extra", ())  # ECMWF missing: fallback model ran
+    # ECMWF missing: the single-forecast fallback ran (never the case for the Meteomatics model).
+    single = bool(EXTRA) and not getattr(model, "extra", ()) and not meteomatics_decision()
     return [
         {
             "timestamp": _iso(t),
@@ -226,7 +236,12 @@ def build_forecast(lat: float, lon: float, now: datetime | None = None) -> dict:
     """The GET /api/forecast response."""
     slots, source, single = _slots(lat, lon, now)
     plan, scores = choose_window(slots, deadline_hours=24), metrics()
-    mae = scores.get("mae_without_extra_weather_models", scores["mae"]) if single else scores["mae"]
+    if single:  # report the fallback model's own scores, never the ECMWF model's
+        fallback = scores.get("without_extra_weather_models") or {
+            "mae": scores.get("mae_without_extra_weather_models", scores["mae"])}
+        scores = {k: v for k, v in scores.items() if k != "walk_forward_monthly"}
+        scores.update(fallback)
+    mae = scores["mae"]
     return {
         "meta": {
             "lat": lat,

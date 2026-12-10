@@ -18,7 +18,8 @@ def sample():
 
 
 def test_identical_weather_keeps_the_current_model(sample):
-    result = em.compare(sample, sample, train_end=TRAIN_END, max_iter=40)
+    base = sample[[c for c in sample.columns if "_ec_" not in c]]   # same inputs on both sides
+    result = em.compare(base, base, train_end=TRAIN_END, max_iter=40)
     assert result["decision"] == "keep_open_meteo"       # equal MAE is not a win
     assert result["current"]["mae"] == result["meteomatics_on_forecasts"]["mae"]
     assert result["test"]["hours"] == int((sample.index >= TRAIN_END).sum())
@@ -61,3 +62,14 @@ def test_walk_forward_only_uses_earlier_hours(sample, monkeypatch):
     months = pd.date_range(TRAIN_END, sample.index.max(), freq="MS")
     assert len(seen) == len(months)
     assert all(last < month for last, month in zip(seen, months))   # never trained on the future
+
+
+def test_gate_compares_against_the_live_ecmwf_model(sample, monkeypatch):
+    import wattwindow.carbon.evaluate_meteomatics as em
+    from wattwindow.carbon.model import EXTRA
+    calls = []
+    monkeypatch.setattr(em, "fit", lambda df, region, **k: calls.append(k.get("extra", ())))
+    monkeypatch.setattr(em, "_score", lambda *a, **k: _fake(20.0, 10.0))
+    monkeypatch.setattr(em, "has_extra", lambda df, region: True)
+    em.compare(sample, sample)
+    assert calls == [EXTRA, ()]   # current = ECMWF model, Meteomatics model = no ECMWF

@@ -17,6 +17,45 @@
     "ec"
   ],
   "mae_without_extra_weather_models": 25.3,
+  "without_extra_weather_models": {
+    "mae": 25.3,
+    "r2": 0.817,
+    "bias": -13.9,
+    "backtest": {
+      "4h": {
+        "jobs": 4588,
+        "run_now_gco2_kwh": 330.6,
+        "scheduled_gco2_kwh": 312.1,
+        "percent_saved": 5.6,
+        "percent_saved_with_perfect_foresight": 6.7,
+        "percent_of_jobs_made_dirtier": 15.8
+      },
+      "8h": {
+        "jobs": 4584,
+        "run_now_gco2_kwh": 330.4,
+        "scheduled_gco2_kwh": 292.0,
+        "percent_saved": 11.6,
+        "percent_saved_with_perfect_foresight": 13.3,
+        "percent_of_jobs_made_dirtier": 14.4
+      },
+      "12h": {
+        "jobs": 4580,
+        "run_now_gco2_kwh": 330.4,
+        "scheduled_gco2_kwh": 274.3,
+        "percent_saved": 17.0,
+        "percent_saved_with_perfect_foresight": 18.8,
+        "percent_of_jobs_made_dirtier": 11.2
+      },
+      "24h": {
+        "jobs": 4568,
+        "run_now_gco2_kwh": 330.2,
+        "scheduled_gco2_kwh": 249.8,
+        "percent_saved": 24.3,
+        "percent_saved_with_perfect_foresight": 26.7,
+        "percent_of_jobs_made_dirtier": 7.8
+      }
+    }
+  },
   "mae_same_hour_yesterday": 39.7,
   "mae_fixed_timetable": 48.1,
   "backtest": {

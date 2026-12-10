@@ -24,12 +24,12 @@ from sklearn.metrics import mean_absolute_error, r2_score
 
 from .dataset import OUT
 from .evaluate import DEADLINES, TRAIN_END, backtest
-from .model import TARGET, features, fit, load
+from .model import EXTRA, TARGET, fit, has_extra, load, predict
 from .regions import ERCOT, Region
 
 
 def _score(model, inputs: pd.DataFrame, actual: pd.Series, region: Region) -> dict:
-    predicted = pd.Series(model.predict(features(inputs, region)), index=inputs.index)
+    predicted = pd.Series(predict(model, inputs, region), index=inputs.index)
     return {
         "mae": round(mean_absolute_error(actual, predicted), 1),
         "r2": round(r2_score(actual, predicted), 3),
@@ -46,7 +46,9 @@ def compare(meteomatics: pd.DataFrame, forecasts: pd.DataFrame, region: Region =
     train = lambda df: df[df.index < train_end]       # noqa: E731
     test = lambda df: df[df.index >= train_end]       # noqa: E731
 
-    current = fit(train(om), region, **overrides)
+    # "current" is the model live today: with the ECMWF inputs when the data has them.
+    extra = EXTRA if has_extra(om, region) else ()
+    current = fit(train(om), region, extra=extra, **overrides)
     meteo = fit(train(mm), region, **overrides)
     scores = {
         "current": _score(current, test(om), actual, region),

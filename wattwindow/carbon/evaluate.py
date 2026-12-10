@@ -82,6 +82,13 @@ def evaluate(region: Region = ERCOT) -> dict:
         "bias": round(float((predicted - actual).mean()), 1),
         "extra_weather_models": list(EXTRA),
         "mae_without_extra_weather_models": round(mean_absolute_error(actual, single), 1),
+        # The fallback model's full scorecard, shown instead of the main one when ECMWF is missing.
+        "without_extra_weather_models": {
+            "mae": round(mean_absolute_error(actual, single), 1),
+            "r2": round(r2_score(actual, single), 3),
+            "bias": round(float((single - actual).mean()), 1),
+            "backtest": {f"{h}h": backtest(actual, single, h) for h in DEADLINES},
+        },
         "mae_same_hour_yesterday": round(
             mean_absolute_error(actual[has_yesterday], yesterday[has_yesterday]), 1),
         "mae_fixed_timetable": round(mean_absolute_error(actual, timetable), 1),
