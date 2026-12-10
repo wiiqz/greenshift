@@ -396,7 +396,10 @@ def test_api_jobs_and_summary(client):
     assert summary["avg_percent_reduction"] == pytest.approx(job["percent_reduction"])
 
     assert client.post("/api/jobs", json={"command": ""}).status_code == 422
-    assert client.get("/api/health").json()["worker_alive"] is True
+    health = client.get("/api/health").json()
+    assert health["worker_alive"] is True
+    assert health["model"]["training_data"] == "eia930_ercot_2024_2026"
+    assert health["fallback_model"]["training_data"] == "synthetic_ercot_like"
 
 
 def test_api_cors_allows_dashboard_only(client):

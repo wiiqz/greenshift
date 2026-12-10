@@ -9,6 +9,7 @@ server should be bound to 127.0.0.1 unless you trust everyone on the network.
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
@@ -19,6 +20,8 @@ from pydantic import BaseModel, Field
 
 from .. import __version__, carbon, config, db, ml_forecaster, scheduler
 from ..meteomatics import iso_z, utc_now
+
+log = logging.getLogger(__name__)
 
 
 class JobCreate(BaseModel):
@@ -102,8 +105,29 @@ def health() -> dict[str, Any]:
         "version": __version__,
         "worker_alive": bool(worker and worker.alive),
         "db_path": str(config.get_db_path().name),
-        "model": ml_forecaster.get_metrics(),
+        "model": _real_model_summary(),
+        "fallback_model": {**ml_forecaster.get_metrics(), "training_data": "synthetic_ercot_like",
+                           "note": "Used only when live weather is unavailable. Scores are measured on "
+                                   "synthetic data and are not real-grid accuracy."},
         "meteomatics_configured": config.get_meteomatics_credentials() is not None,
+    }
+
+
+def _real_model_summary() -> dict[str, Any] | None:
+    """Holdout scores of the carbon model trained on real ERCOT data (None if it cannot load)."""
+    try:
+        m = carbon.live.metrics()
+    except Exception:  # dataset missing or model failed to train
+        log.exception("real carbon model unavailable")
+        return None
+    return {
+        "training_data": carbon.live.TRAINING_DATA,
+        "region": m["region"],
+        "test_hours": m["test"]["hours"],
+        "mae": m["mae"],
+        "r2": m["r2"],
+        "mae_same_hour_yesterday": m["mae_same_hour_yesterday"],
+        "mae_fixed_timetable": m["mae_fixed_timetable"],
     }
 
 
