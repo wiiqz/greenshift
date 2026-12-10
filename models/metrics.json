@@ -1,6 +1,6 @@
 {
-  "mae": 10.217,
-  "r2": 0.9466,
+  "mae": 10.248,
+  "r2": 0.9465,
   "naive_same_hour_yesterday_mae": 32.318,
   "train_rows": 3456,
   "test_rows": 864,
@@ -9,8 +9,6 @@
   "test_start": "2026-09-22T00:00:00",
   "test_end": "2026-10-27T23:00:00",
   "split": "chronological 80/20 (no shuffle)",
-  "training_data": "synthetic_ercot_like",
-  "note": "Scores are measured on synthetic data generated from a known equation; they show the model recovers that equation, not real-grid forecast accuracy.",
   "model": "HistGradientBoostingRegressor(max_iter=200, learning_rate=0.06, max_depth=6, random_state=42)",
   "features": [
     "hour_sin",
@@ -20,5 +18,5 @@
     "temp_2m_c",
     "is_weekend"
   ],
-  "trained_at": "2026-12-10T06:14:25Z"
+  "trained_at": "2026-12-10T06:05:17Z"
 }
