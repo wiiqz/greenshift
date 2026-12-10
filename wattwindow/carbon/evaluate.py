@@ -19,6 +19,9 @@ from .model import EXTRA, TARGET, features, fit, load, predict
 from .regions import ERCOT, Region
 
 TRAIN_END = pd.Timestamp("2026-06-01", tz="UTC")
+# Last hour of the published test period. The live service keeps appending newer hours to the
+# data files; the reported scores stay on this fixed window so they always reproduce.
+TEST_END = pd.Timestamp("2026-12-09 06:00", tz="UTC")
 DEADLINES = (4, 8, 12, 24)
 
 
@@ -60,6 +63,7 @@ def walk_forward(data: pd.DataFrame, region: Region, start: pd.Timestamp = TRAIN
 
 def evaluate(region: Region = ERCOT) -> dict:
     data = load(region)
+    data = data[data.index <= TEST_END]
     train, test = data[data.index < TRAIN_END], data[data.index >= TRAIN_END]
     model = fit(train, region, extra=EXTRA)
     actual = test[TARGET]

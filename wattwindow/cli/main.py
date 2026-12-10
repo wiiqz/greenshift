@@ -138,6 +138,28 @@ def receipt_panel(job: dict) -> Panel:
 # --------------------------------------------------------------------------------------------
 # Commands
 # --------------------------------------------------------------------------------------------
+@app.command()
+def refresh() -> None:
+    """Pull the newest ERCOT grid hours and their Open-Meteo forecasts, then retrain the carbon model."""
+    from ..carbon.refresh import refresh as run_refresh
+
+    with console.status("Downloading the newest EIA-930 hours and Open-Meteo forecasts, then retraining..."):
+        result = run_refresh()
+    table = Table(title="Carbon model refresh", box=box.SIMPLE_HEAVY)
+    table.add_column("")
+    table.add_column("Value", justify="right")
+    table.add_row("New hours added", str(result["new_hours"]))
+    table.add_row("Recent hours re-checked", str(result["rechecked_hours"]))
+    table.add_row("Data now runs through (UTC)", result["data_through"])
+    if "model" in result:
+        table.add_row("Model retrained at (UTC)", result["model"].get("trained_at", "-"))
+        table.add_row("Hours it learned from", str(result["model"].get("training_hours", "-")))
+    table.add_row("Receipts checked against real grid data", str(result.get("receipts_verified", 0)))
+    console.print(table)
+    console.print("[dim]The API server does this by itself every WATTWINDOW_REFRESH_HOURS (default 24). "
+                  "Published accuracy stays on the fixed June 1 - Dec 9, 2026 test window.[/]")
+
+
 @app.command("train-model")
 def train_model() -> None:
     """Train the synthetic fallback model (used only when live weather is unavailable) and save it."""

@@ -47,26 +47,44 @@ FUELS = {
 }
 
 
-def _eia_files() -> list[Path]:
+def eia_period(t: pd.Timestamp) -> str:
+    """The six-month EIA-930 file that holds hour `t`, e.g. `2026_Jul_Dec`."""
+    return f"{t.year}_{'Jan_Jun' if t.month <= 6 else 'Jul_Dec'}"
+
+
+def eia_file(period: str, update: bool = False) -> Path:
+    """Download one six-month EIA-930 file. With `update`, fetch it again only if EIA has
+    published a newer copy (EIA appends the latest hours to the current file every day)."""
     RAW.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for period in EIA_PERIODS:
-        path = RAW / f"EIA930_BALANCE_{period}.csv"
-        if not path.exists():
-            print(f"downloading EIA-930 {period}")
-            with httpx.stream("GET", EIA_URL.format(period), timeout=300) as r:
-                r.raise_for_status()
-                with path.open("wb") as fh:
-                    for chunk in r.iter_bytes():
-                        fh.write(chunk)
-        paths.append(path)
-    return paths
+    path = RAW / f"EIA930_BALANCE_{period}.csv"
+    headers = {}
+    if path.exists():
+        if not update:
+            return path
+        stamp = time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(path.stat().st_mtime))
+        headers["If-Modified-Since"] = stamp
+    print(f"downloading EIA-930 {period}")
+    part = path.with_suffix(".part")
+    with httpx.stream("GET", EIA_URL.format(period), headers=headers, timeout=300,
+                      follow_redirects=True) as r:
+        if r.status_code == 304:
+            return path
+        r.raise_for_status()
+        with part.open("wb") as fh:
+            for chunk in r.iter_bytes():
+                fh.write(chunk)
+    part.replace(path)  # never leave a half-written file where the next run would trust it
+    return path
 
 
-def grid_history(region: Region) -> pd.DataFrame:
+def _eia_files() -> list[Path]:
+    return [eia_file(period) for period in EIA_PERIODS]
+
+
+def grid_history(region: Region, paths: list[Path] | None = None) -> pd.DataFrame:
     """Hourly generation by fuel and its average carbon intensity, indexed by hour end (UTC)."""
     frames = []
-    for path in _eia_files():
+    for path in paths if paths is not None else _eia_files():
         df = pd.read_csv(path, low_memory=False, thousands=",")
         frames.append(df[df["Balancing Authority"] == region.eia_code])
     raw = pd.concat(frames)
@@ -89,12 +107,12 @@ def grid_history(region: Region) -> pd.DataFrame:
     return mix
 
 
-def forecast_weather(region: Region, end: str) -> pd.DataFrame:
+def forecast_weather(region: Region, end: str, start: str = START) -> pd.DataFrame:
     """Day-ahead forecasts for each site, aligned to the hour ending at the index."""
     columns = {}
     for site in region.sites:
         params = {
-            "latitude": site.lat, "longitude": site.lon, "start_date": START, "end_date": end,
+            "latitude": site.lat, "longitude": site.lon, "start_date": start, "end_date": end,
             "hourly": ",".join(f"{v}_previous_day1" for v in VARS), "wind_speed_unit": "ms",
         }
         for attempt in range(4):
@@ -135,7 +153,7 @@ def build(region: Region, weather: str = "open_meteo") -> Path:
     data.index.name = "hour_end_utc"
     OUT.mkdir(parents=True, exist_ok=True)
     path = dataset_path(region, weather)
-    data.round(2).to_csv(path, compression={"method": "gzip", "mtime": 0})
+    data.round(2).to_csv(path, compression={"method": "gzip", "mtime": 0}, lineterminator="\n")
     print(f"  {len(data)} hours, {data.index.min()} to {data.index.max()}, "
           f"mean {data['gco2_kwh'].mean():.0f} gCO2e/kWh, {path.stat().st_size / 1e6:.1f} MB")
     if weather == "open_meteo":

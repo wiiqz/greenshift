@@ -55,6 +55,12 @@ class Job(BaseModel):
     data_source: str | None = None        # weather source used to plan this job
     duration_sec: float | None = None
     avg_watts: float | None = None
+    # Graded against the intensity the grid actually had (EIA-930), once those hours are published.
+    verified_baseline_gco2_kwh: float | None = None
+    verified_gco2_kwh: float | None = None
+    verified_saved_gco2_total: float | None = None
+    verified_percent_reduction: float | None = None
+    verified_at: str | None = None
 
 
 class ImpactSummary(BaseModel):
@@ -65,6 +71,8 @@ class ImpactSummary(BaseModel):
     actual_gco2_total: float
     saved_gco2_total: float
     avg_percent_reduction: float
+    verified_jobs: int = 0                   # receipts graded against real EIA-930 intensity
+    verified_saved_gco2_total: float = 0.0
 
 
 @asynccontextmanager
@@ -74,10 +82,18 @@ async def lifespan(app: FastAPI):
     worker = scheduler.JobWorker()
     worker.start()
     app.state.worker = worker
+    # Keep the carbon model learning: pull new grid hours + Open-Meteo forecasts and retrain.
+    hours = carbon.refresh.refresh_hours()
+    refresher = carbon.refresh.Refresher(hours) if hours > 0 else None
+    if refresher:
+        refresher.start()
+    app.state.refresher = refresher
     try:
         yield
     finally:
         worker.stop()
+        if refresher:
+            refresher.stop()
 
 
 app = FastAPI(title="WattWindow API", version=__version__, lifespan=lifespan)
@@ -128,6 +144,10 @@ def _real_model_summary() -> dict[str, Any] | None:
         "r2": m["r2"],
         "mae_same_hour_yesterday": m["mae_same_hour_yesterday"],
         "mae_fixed_timetable": m["mae_fixed_timetable"],
+        # The live model itself: when it was last fitted and the newest hour it learned from.
+        "live": carbon.model.status(carbon.ERCOT),
+        "auto_refresh": (app.state.refresher.summary()
+                         if getattr(app.state, "refresher", None) else {"every_hours": 0}),
     }
 
 
