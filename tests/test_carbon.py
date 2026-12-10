@@ -92,3 +92,12 @@ def test_weather_failure_is_reported(monkeypatch):
     monkeypatch.setattr(live, "_cache", {})
     with pytest.raises(carbon.WeatherUnavailable):
         carbon.build_forecast(*HOUSTON)
+
+
+def test_job_is_scheduled_in_the_window_the_forecast_shows(replay, tmp_path, monkeypatch):
+    from wattwindow import scheduler
+    monkeypatch.setenv("WATTWINDOW_DB_PATH", str(tmp_path / "jobs.db"))
+    window = carbon.build_forecast(*HOUSTON, now=NOW)["optimal_window"]
+    job = scheduler.schedule_job("echo hi", live._iso(NOW + timedelta(hours=24)), *HOUSTON, now=NOW)
+    assert job["scheduled_start_iso"] == window["start"]
+    assert job["scheduled_gco2_kwh"] == window["avg_gco2_kwh"]
