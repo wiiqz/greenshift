@@ -94,12 +94,13 @@ def source_label(data_source: str | None) -> Text:
     return Text("CACHED ERCOT PROFILE", style="bold yellow")
 
 
-def receipt_panel(job: dict, data_source: str | None, fast_forward: bool) -> Panel:
+def receipt_panel(job: dict) -> Panel:
+    data_source = job.get("data_source")
+    fast_forward = bool(job.get("fast_forward"))
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="dim", justify="right")
     grid.add_column()
     status_style = "bold green" if job["status"] == "COMPLETED" else "bold red"
-    tel = job.get("telemetry") or {}
     grid.add_row("Job", f"{job['id'][:12]}  [{status_style}]{job['status']}[/]")
     grid.add_row("Command", Text(job["command"]))
     grid.add_row("Location", f"{job['lat']:.2f}, {job['lon']:.2f}")
@@ -111,19 +112,23 @@ def receipt_panel(job: dict, data_source: str | None, fast_forward: bool) -> Pan
     grid.add_row("Immediate Intensity", f"[red]{job['baseline_gco2_kwh']:.1f}[/] {CO2}/kWh")
     grid.add_row("Clean Window Intensity", f"[green]{job['scheduled_gco2_kwh']:.1f}[/] {CO2}/kWh")
     grid.add_row("", "")
-    energy = f"{job['actual_wh']:.4f} Wh"
-    if tel:
-        energy += f"  (avg {tel.get('avg_watts', 0):.1f} W over {tel.get('duration_sec', 0):.1f} s, " \
-                  f"{tel.get('power_source', '')})"
-    grid.add_row("Measured Energy", energy)
-    grid.add_row("Immediate Run", f"{job['baseline_gco2_total']:.4f} {CO2}")
-    grid.add_row("Optimized Run", f"{job['actual_gco2_total']:.4f} {CO2}")
-    grid.add_row("Net Avoided", f"[bold green]{job['saved_gco2_total']:.4f} {CO2}[/]")
-    grid.add_row("Reduction", f"[bold green]{job['percent_reduction']:.2f} %[/]")
+    method = job.get("energy_method") or "estimated"
+    energy = f"{job['actual_wh']:.6f} Wh"
+    if job.get("avg_watts") is not None:
+        energy += f"  (avg {job['avg_watts']:.1f} W over {job.get('duration_sec') or 0:.1f} s)"
+    method_note = ("NVIDIA power sensor + CPU model" if method == "measured"
+                   else "CPU utilisation x TDP model")
+    grid.add_row(f"Energy ({method})", energy)
+    grid.add_row("", Text(method_note, style="dim"))
+    word = "Projected" if fast_forward else "Net"
+    grid.add_row("Immediate Run", f"{job['baseline_gco2_total']:.6f} {CO2}")
+    grid.add_row("Clean-Window Run", f"{job['actual_gco2_total']:.6f} {CO2}")
+    grid.add_row(f"{word} Avoided", f"[bold green]{job['saved_gco2_total']:.6f} {CO2}[/]")
+    grid.add_row(f"{word} Reduction", f"[bold green]{job['percent_reduction']:.2f} %[/]")
     parts: list = [grid]
     if fast_forward:
-        parts.append(Text("\nFast-forward demo: the job ran now; its emissions are accounted at the "
-                          "chosen clean window's forecast intensity.", style="dim italic"))
+        parts.append(Text("\nFast-forward demo: the job ran now, so these savings are PROJECTED. Its energy is "
+                          "accounted at the chosen clean window's forecast intensity.", style="dim italic"))
     return Panel(Group(*parts), title="[bold]WattWindow Impact Receipt[/]", border_style="green",
                  box=box.DOUBLE, expand=False)
 
@@ -136,10 +141,10 @@ def train_model() -> None:
     """Train the weather-to-carbon model with a chronological 80/20 split and save it."""
     with console.status("Training HistGradientBoostingRegressor on 180 days of hourly ERCOT data..."):
         metrics = ml_forecaster.train_and_save()
-    table = Table(title="Carbon Forecaster: chronological holdout", box=box.SIMPLE_HEAVY)
+    table = Table(title="Carbon Forecaster: chronological holdout (SYNTHETIC ERCOT-like data)", box=box.SIMPLE_HEAVY)
     table.add_column("Metric")
     table.add_column("Value", justify="right")
-    table.add_row("MAE", f"{metrics['mae']:.2f} {CO2}/kWh")
+    table.add_row("MAE (synthetic)", f"{metrics['mae']:.2f} {CO2}/kWh")
     table.add_row("R²", f"{metrics['r2']:.4f}")
     table.add_row("Naive (same hour yesterday) MAE", f"{metrics['naive_same_hour_yesterday_mae']:.2f}")
     table.add_row("Train rows", str(metrics["train_rows"]))
@@ -148,6 +153,8 @@ def train_model() -> None:
     table.add_row("Test period", f"{metrics['test_start'][:10]} -> {metrics['test_end'][:10]}")
     console.print(table)
     console.print(f"Saved to [bold]{config.get_model_dir()}[/]")
+    console.print("[dim]These scores come from synthetic data generated from a known equation. They show the model "
+                  "recovers that equation; they are not real-grid forecast accuracy.[/]")
 
 
 @app.command()
@@ -192,7 +199,7 @@ def run(
     cmd = join_command(command)
     deadline = utc_now() if urgent else parse_deadline(by, hours)
     with console.status("Forecasting the next 24 h of grid carbon intensity..."):
-        job = scheduler.schedule_job(cmd, iso_z(deadline), lat, lon)
+        job = scheduler.schedule_job(cmd, iso_z(deadline), lat, lon, fast_forward=fast_forward)
     data_source = job.get("data_source")
     start = parse_iso(job["scheduled_start_iso"])
     console.print(
@@ -231,7 +238,7 @@ def run(
     if final is None or final["status"] not in ("COMPLETED", "FAILED"):
         console.print("[yellow]Another WattWindow process claimed this job; see `wattwindow queue`.[/]")
         raise typer.Exit(0)
-    console.print(receipt_panel(final, data_source, fast_forward))
+    console.print(receipt_panel(final))
     if final["status"] == "FAILED":
         raise typer.Exit(1)
 
@@ -254,7 +261,7 @@ def queue(limit: int = typer.Option(50, help="Maximum rows")) -> None:
         table.add_row(j["id"][:8], f"[{colors.get(j['status'], 'white')}]{j['status']}[/]", Text(cmd),
                       fmt_local(j["scheduled_start_iso"]), fmt_local(j["deadline_iso"]),
                       f"{j['baseline_gco2_kwh']:.1f}", f"{j['scheduled_gco2_kwh']:.1f}",
-                      f"{j['actual_wh']:.3f}", f"{j['saved_gco2_total']:.4f}", f"{j['percent_reduction']:.1f}")
+                      f"{j['actual_wh']:.4f}", f"{j['saved_gco2_total']:.5f}", f"{j['percent_reduction']:.1f}")
     console.print(table)
     s = db.impact_summary()
     console.print(f"Completed {s['completed_jobs']}/{s['total_jobs']} | {s['total_wh']:.3f} Wh | "
@@ -275,12 +282,17 @@ def build_report_markdown() -> str:
         fc = scheduler.build_forecast(config.DEFAULT_LAT, config.DEFAULT_LON)
         delta_g_per_kwh = fc["optimal_window"]["immediate_gco2_kwh"] - fc["optimal_window"]["avg_gco2_kwh"]
         delta_source = "current 24 h forecast (no completed jobs yet)"
+    ff_jobs = sum(1 for j in completed if j.get("fast_forward"))
+    ff_note = (f"\n\n_{ff_jobs} of {len(completed)} completed jobs were fast-forward demos: they ran immediately, "
+               "so their avoided emissions are **projected** from the chosen window's forecast intensity, "
+               "not realised._" if ff_jobs else "")
+    methods = sorted({j.get("energy_method") or "estimated" for j in completed}) or ["estimated"]
     weekly_kg = weekly_kwh * delta_g_per_kwh / 1000.0
     yearly_t = weekly_kg * 52 / 1000.0
 
     rows = "\n".join(
         f"| `{j['id'][:8]}` | `{j['command'][:48]}` | {j['baseline_gco2_kwh']:.1f} | {j['scheduled_gco2_kwh']:.1f} "
-        f"| {j['actual_wh']:.4f} | {j['saved_gco2_total']:.4f} | {j['percent_reduction']:.1f}% |"
+        f"| {j['actual_wh']:.5f} | {j['saved_gco2_total']:.6f} | {j['percent_reduction']:.1f}%{' (projected)' if j.get('fast_forward') else ''} |"
         for j in completed[:10]
     ) or "| - | - | - | - | - | - | - |"
 
@@ -302,11 +314,12 @@ University students, ML researchers, indie developers and campus compute labs wh
 |---|---|
 | Jobs submitted | {s['total_jobs']} |
 | Jobs completed | {s['completed_jobs']} |
-| Measured energy | {s['total_wh']:.4f} Wh |
-| Run-immediately emissions | {s['baseline_gco2_total']:.4f} gCO2e |
-| WattWindow emissions | {s['actual_gco2_total']:.4f} gCO2e |
-| **Emissions avoided** | **{s['saved_gco2_total']:.4f} gCO2e** |
+| Energy | {s['total_wh']:.6f} Wh |
+| Run-immediately emissions | {s['baseline_gco2_total']:.6f} gCO2e |
+| WattWindow emissions | {s['actual_gco2_total']:.6f} gCO2e |
+| **Emissions avoided** | **{s['saved_gco2_total']:.6f} gCO2e** |
 | **Average reduction per job** | **{s['avg_percent_reduction']:.2f} %** |
+| Energy method | {', '.join(methods)} (estimated = CPU utilisation x TDP model) |{ff_note}
 
 Recent completed jobs:
 
@@ -322,7 +335,9 @@ Assumptions: {config.CAMPUS_MACHINES} lab machines x {config.CAMPUS_HOURS_PER_WE
 
 These figures come from the formula above and were not measured at campus scale.
 
-## Forecasting model (chronological holdout, no shuffling)
+## Forecasting model (chronological holdout, no shuffling, SYNTHETIC data)
+These scores are measured on synthetic data generated from a known equation. They show the model recovers that equation; they are **not** real-grid forecast accuracy.
+
 | Metric | Value |
 |---|---|
 | Model | {m.get('model', 'HistGradientBoostingRegressor')} |
@@ -330,8 +345,8 @@ These figures come from the formula above and were not measured at campus scale.
 | Train rows / test rows | {m['train_rows']} / {m['test_rows']} |
 | Train period | {m.get('train_start', '?')[:10]} to {m.get('train_end', '?')[:10]} |
 | Test period | {m.get('test_start', '?')[:10]} to {m.get('test_end', '?')[:10]} |
-| Holdout MAE | {m['mae']:.2f} gCO2e/kWh |
-| Holdout R^2 | {m['r2']:.4f} |
+| Holdout MAE (synthetic) | {m['mae']:.2f} gCO2e/kWh |
+| Holdout R^2 (synthetic) | {m['r2']:.4f} |
 | Naive "same hour yesterday" MAE | {m.get('naive_same_hour_yesterday_mae', float('nan')):.2f} gCO2e/kWh |
 
 Training data is a physically grounded synthetic ERCOT-like series covering 180 days (4,320 hourly rows). The target is a marginal intensity equation (fossil base, minus solar and capped wind displacement, plus an evening ramp, minus a weekend demand drop, plus Gaussian noise), not utility-metered history.

@@ -34,7 +34,12 @@ CREATE TABLE IF NOT EXISTS jobs (
     percent_reduction REAL NOT NULL DEFAULT 0.0,
     created_at TEXT NOT NULL,
     completed_at TEXT,
-    stdout_tail TEXT NOT NULL DEFAULT ''
+    stdout_tail TEXT NOT NULL DEFAULT '',
+    energy_method TEXT NOT NULL DEFAULT 'estimated',
+    fast_forward INTEGER NOT NULL DEFAULT 0,
+    data_source TEXT,
+    duration_sec REAL,
+    avg_watts REAL
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_status_start ON jobs(status, scheduled_start_iso);
 CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON jobs(created_at);
@@ -58,7 +63,20 @@ JOB_COLUMNS = (
     "created_at",
     "completed_at",
     "stdout_tail",
+    "energy_method",
+    "fast_forward",
+    "data_source",
+    "duration_sec",
+    "avg_watts",
 )
+# Columns added after the original spec DDL; init_db() adds them to older databases.
+MIGRATIONS = {
+    "energy_method": "TEXT NOT NULL DEFAULT 'estimated'",
+    "fast_forward": "INTEGER NOT NULL DEFAULT 0",
+    "data_source": "TEXT",
+    "duration_sec": "REAL",
+    "avg_watts": "REAL",
+}
 VALID_STATUSES = ("QUEUED", "RUNNING", "COMPLETED", "FAILED")
 
 _WRITE_LOCK = threading.RLock()
@@ -89,6 +107,10 @@ def init_db(db_path: str | Path | None = None) -> Path:
         conn = connect(path)
         try:
             conn.executescript(SCHEMA)
+            existing = {row[1] for row in conn.execute("PRAGMA table_info(jobs)")}
+            for column, ddl in MIGRATIONS.items():
+                if column not in existing:
+                    conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} {ddl}")
             conn.commit()
         finally:
             conn.close()
@@ -234,9 +256,9 @@ def impact_summary(db_path: str | Path | None = None) -> dict[str, Any]:
     return {
         "total_jobs": int(data["total_jobs"]),
         "completed_jobs": int(data["completed_jobs"]),
-        "total_wh": round(float(data["total_wh"]), 4),
-        "baseline_gco2_total": round(float(data["baseline_gco2_total"]), 4),
-        "actual_gco2_total": round(float(data["actual_gco2_total"]), 4),
-        "saved_gco2_total": round(float(data["saved_gco2_total"]), 4),
+        "total_wh": round(float(data["total_wh"]), 6),
+        "baseline_gco2_total": round(float(data["baseline_gco2_total"]), 6),
+        "actual_gco2_total": round(float(data["actual_gco2_total"]), 6),
+        "saved_gco2_total": round(float(data["saved_gco2_total"]), 6),
         "avg_percent_reduction": round(float(data["avg_percent_reduction"]), 2),
     }

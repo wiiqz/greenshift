@@ -19,7 +19,7 @@ def main() -> None:
     print(f"WattWindow sample workload: {ITERATIONS} iterations of {N}x{N} float64 linear algebra", flush=True)
     for i in range(1, ITERATIONS + 1):
         sym = a @ a.T / N                      # symmetric positive semi-definite matrix
-        eigvals = np.linalg.eigvalsh(sym)       # eigendecomposition
+        eigvals, _ = np.linalg.eigh(sym)        # full eigendecomposition
         b = sym @ a                             # dense matmul
         a = b / np.linalg.norm(b) * N           # renormalise to keep values bounded
         checksum += float(eigvals[-1])

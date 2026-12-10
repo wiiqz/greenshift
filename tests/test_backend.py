@@ -194,7 +194,9 @@ def test_telemetry_measures_energy():
     result = telemetry.run_with_telemetry(PY_OK)
     assert result.returncode == 0
     assert "hello from wattwindow" in result.stdout_tail
-    assert result.actual_wh >= telemetry.MIN_REPORTED_WH
+    assert result.actual_wh > 0
+    assert result.energy_method in ("measured", "estimated")
+    assert result.energy_method == ("measured" if result.gpu_detected else "estimated")
     assert result.duration_sec > 0 and result.avg_watts >= config.IDLE_BASE_WATTS * 0.5
 
 
@@ -202,7 +204,10 @@ def test_fast_forward_job_end_to_end():
     deadline = meteomatics.iso_z(datetime.now(timezone.utc) + timedelta(hours=12))
     job = scheduler.schedule_and_maybe_run(PY_OK, deadline, 29.69, -95.88, fast_forward=True)
     assert job["status"] == "COMPLETED"
-    assert job["actual_wh"] >= 0.12
+    assert job["actual_wh"] > 0
+    assert job["fast_forward"] == 1 and job["energy_method"] in ("measured", "estimated")
+    assert job["data_source"] == "cached_ercot_profile"
+    assert job["duration_sec"] > 0 and job["avg_watts"] > 0
     assert job["scheduled_gco2_kwh"] <= job["baseline_gco2_kwh"]
     expected = scheduler.compute_impact(job["actual_wh"], job["baseline_gco2_kwh"], job["scheduled_gco2_kwh"])
     for key, value in expected.items():
@@ -282,6 +287,7 @@ def test_api_forecast(client):
     assert meta["lat"] == 29.69 and meta["lon"] == -95.88
     assert meta["data_source"] == "cached_ercot_profile"
     assert meta["model_r2"] > 0.8 and meta["model_mae"] > 0
+    assert meta["model_training_data"] == "synthetic_ercot_like"
     assert len(body["slots"]) == 96
     assert set(body["slots"][0]) == {"timestamp", "global_rad_w", "wind_speed_100m_ms", "temp_2m_c",
                                      "predicted_gco2_kwh", "renewable_score"}
@@ -301,10 +307,12 @@ def test_api_jobs_and_summary(client):
     r = client.post("/api/jobs", json={"command": PY_OK, "deadline_hours": 8, "fast_forward": True})
     assert r.status_code == 200, r.text
     job = r.json()
-    assert job["status"] == "COMPLETED" and job["actual_wh"] >= 0.12
+    assert job["status"] == "COMPLETED" and job["actual_wh"] > 0
+    assert job["fast_forward"] is True and job["energy_method"] in ("measured", "estimated")
+    assert job["data_source"] == "cached_ercot_profile"
 
     r2 = client.post("/api/jobs", json={"command": PY_OK, "deadline_hours": 8, "fast_forward": False})
-    assert r2.json()["status"] == "QUEUED"
+    assert r2.json()["status"] == "QUEUED" and r2.json()["fast_forward"] is False
 
     jobs = client.get("/api/jobs").json()
     assert [j["id"] for j in jobs] == [r2.json()["id"], job["id"]]  # created_at DESC
@@ -327,3 +335,18 @@ def test_api_cors_allows_dashboard_only(client):
     bad = client.options("/api/jobs", headers={"Origin": "https://evil.example",
                                                "Access-Control-Request-Method": "POST"})
     assert bad.headers.get("access-control-allow-origin") is None
+
+
+def test_migration_adds_new_columns_to_old_database(tmp_path, monkeypatch):
+    import sqlite3
+
+    old = tmp_path / "old.db"
+    conn = sqlite3.connect(old)
+    conn.executescript(db.SCHEMA.split("CREATE INDEX")[0].replace(
+        ",\n    energy_method TEXT NOT NULL DEFAULT 'estimated',\n    fast_forward INTEGER NOT NULL DEFAULT 0,"
+        "\n    data_source TEXT,\n    duration_sec REAL,\n    avg_watts REAL", ""))
+    conn.close()
+    assert "energy_method" not in {r[1] for r in sqlite3.connect(old).execute("PRAGMA table_info(jobs)")}
+    db.init_db(old)
+    cols = {r[1] for r in sqlite3.connect(old).execute("PRAGMA table_info(jobs)")}
+    assert {"energy_method", "fast_forward", "data_source", "duration_sec", "avg_watts"} <= cols

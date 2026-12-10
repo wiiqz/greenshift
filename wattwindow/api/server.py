@@ -47,6 +47,11 @@ class Job(BaseModel):
     created_at: str
     completed_at: str | None = None
     stdout_tail: str
+    energy_method: str = "estimated"      # "measured" (hardware sensor) or "estimated" (CPU TDP model)
+    fast_forward: bool = False            # True: ran immediately; savings are projected, not realised
+    data_source: str | None = None        # weather source used to plan this job
+    duration_sec: float | None = None
+    avg_watts: float | None = None
 
 
 class ImpactSummary(BaseModel):
@@ -83,7 +88,10 @@ app.add_middleware(
 
 
 def _job_out(job: dict[str, Any]) -> dict[str, Any]:
-    return {k: job.get(k) for k in Job.model_fields}
+    out = {k: job.get(k) for k in Job.model_fields}
+    out["fast_forward"] = bool(out.get("fast_forward"))
+    out["energy_method"] = out.get("energy_method") or "estimated"
+    return out
 
 
 @app.get("/api/health")

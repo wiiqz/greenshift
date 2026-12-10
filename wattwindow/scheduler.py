@@ -36,6 +36,9 @@ def build_forecast(lat: float, lon: float, now: datetime | None = None) -> dict[
             "data_source": weather["data_source"],
             "model_mae": round(float(metrics["mae"]), 2),
             "model_r2": round(float(metrics["r2"]), 3),
+            # The bundled model's MAE/R2 are measured on synthetic ERCOT-like data (they show the
+            # model recovers its generating equation, not real-grid accuracy).
+            "model_training_data": metrics.get("training_data", "synthetic_ercot_like"),
             "fallback_reason": weather.get("fallback_reason"),
             "generated_at": iso_z(utc_now()),
         },
@@ -73,9 +76,9 @@ def find_optimal_slot(slots: list[dict[str, Any]], deadline_iso: str) -> dict[st
 
 
 def compute_impact(actual_wh: float, baseline_gco2_kwh: float, scheduled_gco2_kwh: float) -> dict[str, float]:
-    baseline_total = round((actual_wh / 1000.0) * baseline_gco2_kwh, 4)
-    actual_total = round((actual_wh / 1000.0) * scheduled_gco2_kwh, 4)
-    saved = round(max(0.0, baseline_total - actual_total), 4)
+    baseline_total = round((actual_wh / 1000.0) * baseline_gco2_kwh, 6)
+    actual_total = round((actual_wh / 1000.0) * scheduled_gco2_kwh, 6)
+    saved = round(max(0.0, baseline_total - actual_total), 6)
     pct = round((saved / baseline_total * 100.0) if baseline_total > 0 else 0.0, 2)
     return {
         "baseline_gco2_total": baseline_total,
@@ -89,7 +92,7 @@ def compute_impact(actual_wh: float, baseline_gco2_kwh: float, scheduled_gco2_kw
 # Job lifecycle
 # --------------------------------------------------------------------------------------------
 def schedule_job(command: str, deadline_iso: str, lat: float, lon: float,
-                 now: datetime | None = None) -> dict[str, Any]:
+                 now: datetime | None = None, fast_forward: bool = False) -> dict[str, Any]:
     """Forecast, choose the clean window and persist a QUEUED job."""
     command = command.strip()
     if not command:
@@ -109,11 +112,11 @@ def schedule_job(command: str, deadline_iso: str, lat: float, lon: float,
         "baseline_gco2_kwh": choice["baseline_gco2_kwh"],
         "scheduled_gco2_kwh": choice["scheduled_gco2_kwh"],
         # millisecond precision keeps ORDER BY created_at stable for jobs created in one second
+        "fast_forward": 1 if fast_forward else 0,
+        "data_source": forecast["meta"]["data_source"],
         "created_at": now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
     }
-    created = db.insert_job(job)
-    created["data_source"] = forecast["meta"]["data_source"]
-    return created
+    return db.insert_job(job)
 
 
 def execute_job(job_id: str, simulated_wait_sec: float = 0.0,
@@ -138,6 +141,9 @@ def execute_job(job_id: str, simulated_wait_sec: float = 0.0,
             actual_wh=result.actual_wh,
             completed_at=iso_z(utc_now()),
             stdout_tail=result.stdout_tail,
+            energy_method=result.energy_method,
+            duration_sec=result.duration_sec,
+            avg_watts=result.avg_watts,
             **impact,
         )
         assert final is not None
@@ -157,13 +163,10 @@ def schedule_and_maybe_run(command: str, deadline_iso: str, lat: float = config.
     In fast-forward mode the job physically runs now, but its emissions are accounted at the
     forecast intensity of the chosen clean window (that is the counterfactual being demoed).
     """
-    job = schedule_job(command, deadline_iso, lat, lon)
-    data_source = job.get("data_source")
+    job = schedule_job(command, deadline_iso, lat, lon, fast_forward=fast_forward)
     if not fast_forward:
         return job
-    final = execute_job(job["id"], simulated_wait_sec=FAST_FORWARD_WAIT_SEC, on_line=on_line) or job
-    final["data_source"] = data_source
-    return final
+    return execute_job(job["id"], simulated_wait_sec=FAST_FORWARD_WAIT_SEC, on_line=on_line) or job
 
 
 # --------------------------------------------------------------------------------------------

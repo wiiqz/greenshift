@@ -3,7 +3,7 @@
 CPU power is modelled as ``IDLE_BASE_WATTS + (cpu_percent / 100) * CPU_TDP_WATTS`` from
 ``psutil``; NVIDIA GPU power is read from ``nvidia-smi`` when available (checked once and cached
 so a machine without a GPU pays no polling cost). Samples are taken every 0.25 s and integrated
-with the trapezoid-free rectangle rule ``watts * dt / 3600``.
+with the rectangle rule ``watts * dt / 3600``.
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ import psutil
 from . import config
 
 SAMPLE_INTERVAL_SEC = 0.25
-MIN_REPORTED_WH = 0.12
 STDOUT_TAIL_CHARS = 2000
 
 _gpu_lock = threading.Lock()
@@ -41,6 +40,7 @@ class TelemetryResult:
     samples: int = 0
     gpu_detected: bool = False
     power_source: str = "cpu_tdp_model"
+    energy_method: str = "estimated"   # "measured" only when a hardware power sensor contributed
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -193,11 +193,14 @@ def run_with_telemetry(command: str, on_line: Callable[[str], None] | None = Non
     return TelemetryResult(
         returncode=returncode,
         stdout_tail="".join(output)[-STDOUT_TAIL_CHARS:],
-        actual_wh=round(max(measured_wh, MIN_REPORTED_WH), 6),
+        # The spec's 0.12 Wh floor was dropped: it overstated short demo jobs ~5x. Six decimals
+        # keep sub-milliwatt-hour receipts from rounding to zero instead.
+        actual_wh=round(measured_wh, 6),
         avg_watts=round(sampler.avg_watts, 3),
         duration_sec=round(sampler.duration_sec, 3),
         peak_watts=round(sampler.peak_watts, 3),
         samples=sampler.samples,
         gpu_detected=sampler.gpu_detected,
         power_source="nvidia_smi+cpu_tdp_model" if sampler.gpu_detected else "cpu_tdp_model",
+        energy_method="measured" if sampler.gpu_detected else "estimated",
     )

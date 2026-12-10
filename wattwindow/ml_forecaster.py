@@ -155,6 +155,9 @@ def train_and_save(model_dir: str | Path | None = None) -> dict[str, Any]:
         "test_start": test["timestamp"].iloc[0].isoformat(),
         "test_end": test["timestamp"].iloc[-1].isoformat(),
         "split": "chronological 80/20 (no shuffle)",
+        "training_data": "synthetic_ercot_like",
+        "note": "Scores are measured on synthetic data generated from a known equation; "
+                "they show the model recovers that equation, not real-grid forecast accuracy.",
         "model": "HistGradientBoostingRegressor(max_iter=200, learning_rate=0.06, max_depth=6, random_state=42)",
         "features": FEATURES,
         "trained_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
