@@ -1,0 +1,76 @@
+"""Score the model, and the scheduling it drives, on months it has never seen.
+
+    python -m wattwindow.carbon.evaluate
+
+Trains on July 2024 - May 2026 and tests on June 2026 onward. The backtest pretends a one-hour
+job is submitted at every hour of the test period, lets the model pick its start time from
+day-ahead weather forecasts, then scores that choice with what the grid actually burned.
+"""
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import mean_absolute_error, r2_score
+
+from .dataset import OUT
+from .model import TARGET, features, fit, load
+from .regions import ERCOT, Region
+
+TRAIN_END = pd.Timestamp("2026-06-01", tz="UTC")
+DEADLINES = (4, 8, 12, 24)
+
+
+def backtest(actual: pd.Series, score: pd.Series, hours: int) -> dict[str, float]:
+    """Start each job in the hour with the lowest `score` among the next `hours` hours."""
+    a, s = actual.asfreq("h"), score.asfreq("h")
+    future_a = np.column_stack([a.shift(-h) for h in range(hours)])
+    future_s = np.column_stack([s.shift(-h) for h in range(hours)])
+    ok = ~(np.isnan(future_a).any(axis=1) | np.isnan(future_s).any(axis=1))
+    future_a, future_s = future_a[ok], future_s[ok]
+    now = future_a[:, 0]
+    chosen = future_a[np.arange(len(now)), future_s.argmin(axis=1)]
+    best = future_a.min(axis=1)
+    return {
+        "jobs": int(len(now)),
+        "run_now_gco2_kwh": round(float(now.mean()), 1),
+        "scheduled_gco2_kwh": round(float(chosen.mean()), 1),
+        "percent_saved": round(float(1 - chosen.mean() / now.mean()) * 100, 1),
+        "percent_saved_with_perfect_foresight": round(float(1 - best.mean() / now.mean()) * 100, 1),
+        "percent_of_jobs_made_dirtier": round(float((chosen > now).mean()) * 100, 1),
+    }
+
+
+def evaluate(region: Region = ERCOT) -> dict:
+    data = load(region)
+    train, test = data[data.index < TRAIN_END], data[data.index >= TRAIN_END]
+    model = fit(train, region)
+    actual = test[TARGET]
+    predicted = pd.Series(model.predict(features(test, region)), index=test.index)
+
+    yesterday = data[TARGET].asfreq("h").shift(24).reindex(test.index)
+    has_yesterday = yesterday.notna()
+    # A fixed timetable: the average for this month and hour in the training years.
+    table = train.groupby([train.index.month, train.index.hour])[TARGET].mean()
+    timetable = pd.Series([table[(t.month, t.hour)] for t in test.index], index=test.index)
+
+    return {
+        "region": region.name,
+        "train": {"from": str(train.index[0]), "to": str(train.index[-1]), "hours": len(train)},
+        "test": {"from": str(test.index[0]), "to": str(test.index[-1]), "hours": len(test)},
+        "mae": round(mean_absolute_error(actual, predicted), 1),
+        "r2": round(r2_score(actual, predicted), 3),
+        "bias": round(float((predicted - actual).mean()), 1),
+        "mae_same_hour_yesterday": round(
+            mean_absolute_error(actual[has_yesterday], yesterday[has_yesterday]), 1),
+        "mae_fixed_timetable": round(mean_absolute_error(actual, timetable), 1),
+        "backtest": {f"{h}h": backtest(actual, predicted, h) for h in DEADLINES},
+        "backtest_fixed_timetable": {f"{h}h": backtest(actual, timetable, h) for h in DEADLINES},
+    }
+
+
+if __name__ == "__main__":
+    result = evaluate()
+    (OUT / "metrics.json").write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps(result, indent=2))

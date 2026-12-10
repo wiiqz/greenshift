@@ -7,3 +7,8 @@ wattwindow.db
 wattwindow.db-wal
 wattwindow.db-shm
 models/*.joblib
+
+# raw EIA downloads (45 MB each), re-fetched by wattwindow.carbon.dataset
+data/raw/
+node_modules/
+web/dist/

@@ -167,7 +167,10 @@ def forecast(
 ) -> None:
     """Show the 24-hour carbon-intensity forecast and the cleanest window."""
     with console.status("Fetching weather and predicting grid intensity..."):
-        fc = scheduler.build_forecast(lat, lon)
+        try:
+            fc = scheduler.build_forecast(lat, lon)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
     meta, opt = fc["meta"], fc["optimal_window"]
     table = Table(title=f"24 h forecast for {lat:.2f}, {lon:.2f}", box=box.SIMPLE)
     for col in ("Local time", "Solar W/m²", "Wind m/s", "Temp °C", f"{CO2}/kWh", "Score"):

@@ -1,0 +1,86 @@
+{
+  "region": "ERCOT (Texas)",
+  "train": {
+    "from": "2024-07-01 06:00:00+00:00",
+    "to": "2026-05-31 23:00:00+00:00",
+    "hours": 16746
+  },
+  "test": {
+    "from": "2026-06-01 00:00:00+00:00",
+    "to": "2026-12-09 06:00:00+00:00",
+    "hours": 4591
+  },
+  "mae": 25.3,
+  "r2": 0.817,
+  "bias": -13.9,
+  "mae_same_hour_yesterday": 39.7,
+  "mae_fixed_timetable": 48.1,
+  "backtest": {
+    "4h": {
+      "jobs": 4588,
+      "run_now_gco2_kwh": 330.6,
+      "scheduled_gco2_kwh": 312.1,
+      "percent_saved": 5.6,
+      "percent_saved_with_perfect_foresight": 6.7,
+      "percent_of_jobs_made_dirtier": 15.8
+    },
+    "8h": {
+      "jobs": 4584,
+      "run_now_gco2_kwh": 330.4,
+      "scheduled_gco2_kwh": 292.0,
+      "percent_saved": 11.6,
+      "percent_saved_with_perfect_foresight": 13.3,
+      "percent_of_jobs_made_dirtier": 14.4
+    },
+    "12h": {
+      "jobs": 4580,
+      "run_now_gco2_kwh": 330.4,
+      "scheduled_gco2_kwh": 274.3,
+      "percent_saved": 17.0,
+      "percent_saved_with_perfect_foresight": 18.8,
+      "percent_of_jobs_made_dirtier": 11.2
+    },
+    "24h": {
+      "jobs": 4568,
+      "run_now_gco2_kwh": 330.2,
+      "scheduled_gco2_kwh": 249.8,
+      "percent_saved": 24.3,
+      "percent_saved_with_perfect_foresight": 26.7,
+      "percent_of_jobs_made_dirtier": 7.8
+    }
+  },
+  "backtest_fixed_timetable": {
+    "4h": {
+      "jobs": 4588,
+      "run_now_gco2_kwh": 330.6,
+      "scheduled_gco2_kwh": 312.2,
+      "percent_saved": 5.6,
+      "percent_saved_with_perfect_foresight": 6.7,
+      "percent_of_jobs_made_dirtier": 10.5
+    },
+    "8h": {
+      "jobs": 4584,
+      "run_now_gco2_kwh": 330.4,
+      "scheduled_gco2_kwh": 293.4,
+      "percent_saved": 11.2,
+      "percent_saved_with_perfect_foresight": 13.3,
+      "percent_of_jobs_made_dirtier": 10.1
+    },
+    "12h": {
+      "jobs": 4580,
+      "run_now_gco2_kwh": 330.4,
+      "scheduled_gco2_kwh": 276.3,
+      "percent_saved": 16.4,
+      "percent_saved_with_perfect_foresight": 18.8,
+      "percent_of_jobs_made_dirtier": 5.9
+    },
+    "24h": {
+      "jobs": 4568,
+      "run_now_gco2_kwh": 330.2,
+      "scheduled_gco2_kwh": 254.7,
+      "percent_saved": 22.9,
+      "percent_saved_with_perfect_foresight": 26.7,
+      "percent_of_jobs_made_dirtier": 10.4
+    }
+  }
+}

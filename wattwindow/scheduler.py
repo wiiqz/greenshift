@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from . import config, db, meteomatics, ml_forecaster, telemetry
+from . import carbon, config, db, meteomatics, ml_forecaster, telemetry
 from .meteomatics import iso_z, parse_iso, utc_now
 
 log = logging.getLogger(__name__)
@@ -22,7 +22,23 @@ WORKER_POLL_SEC = 10.0
 # Forecast + window selection
 # --------------------------------------------------------------------------------------------
 def build_forecast(lat: float, lon: float, now: datetime | None = None) -> dict[str, Any]:
-    """Weather forecast -> ML carbon prediction -> response shaped like GET /api/forecast."""
+    """The GET /api/forecast response.
+
+    Uses the model trained on real ERCOT generation (``wattwindow.carbon``). If its weather service
+    is down, falls back to the synthetic model, and ``meta`` says so. Raises ``UnsupportedLocation``
+    (a ValueError) outside ERCOT, where neither model would mean anything.
+    """
+    try:
+        return carbon.build_forecast(lat, lon, now=now)
+    except carbon.WeatherUnavailable as exc:
+        log.warning("real-data carbon model unavailable, using the synthetic one: %s", exc)
+        forecast = _synthetic_forecast(lat, lon, now)
+        reasons = (str(exc), forecast["meta"].get("fallback_reason"))
+        forecast["meta"]["fallback_reason"] = "; ".join(r for r in reasons if r)
+        return forecast
+
+
+def _synthetic_forecast(lat: float, lon: float, now: datetime | None = None) -> dict[str, Any]:
     weather = meteomatics.get_weather_forecast(lat, lon, now=now)
     slots = ml_forecaster.predict_slots(weather["slots"])
     metrics = ml_forecaster.get_metrics()

@@ -1,0 +1,164 @@
+"""Turn the current weather forecast into a 24-hour carbon forecast and a clean window."""
+from __future__ import annotations
+
+import json
+import threading
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+
+import httpx
+import numpy as np
+import pandas as pd
+
+from .dataset import OUT, VARS
+from .model import TARGET, features, load, trained
+from .regions import Region, region_for
+
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+SLOT = timedelta(minutes=15)
+SLOTS = 96
+CACHE_SECONDS = 600
+DATA_SOURCE = "live_open_meteo"
+TRAINING_DATA = "eia930_ercot_2024_2026"
+
+
+class WeatherUnavailable(RuntimeError):
+    """The weather service could not be reached or sent something unusable."""
+
+
+@dataclass(frozen=True)
+class Plan:
+    start: datetime
+    end: datetime
+    scheduled_gco2_kwh: float
+    baseline_gco2_kwh: float
+    percent_cleaner: float
+
+
+_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
+_lock = threading.Lock()
+
+
+def _weather(region: Region, lat: float, lon: float) -> pd.DataFrame:
+    """Hourly forecast for the region's sites and the user's own location (the `_here` columns)."""
+    key = (region.key, round(lat, 2), round(lon, 2))
+    with _lock:
+        hit = _cache.get(key)
+        if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+            return hit[1]
+    places = [(s.key, s.lat, s.lon) for s in region.sites] + [("here", key[1], key[2])]
+    params = {
+        "latitude": ",".join(str(p[1]) for p in places),
+        "longitude": ",".join(str(p[2]) for p in places),
+        "hourly": ",".join(VARS), "wind_speed_unit": "ms", "past_days": 1, "forecast_days": 3,
+    }
+    try:
+        r = httpx.get(FORECAST_URL, params=params, timeout=8)
+        r.raise_for_status()
+        columns = {}
+        for (name, *_), place in zip(places, r.json(), strict=True):
+            hourly = place["hourly"]
+            index = pd.to_datetime(hourly["time"], utc=True)
+            for var, short in VARS.items():
+                s = pd.Series(hourly[var], index=index, dtype=float)
+                # Same alignment as the training data: every value describes the hour ending here.
+                columns[f"{short}_{name}"] = s if short == "rad" else (s + s.shift(1)) / 2
+        frame = pd.DataFrame(columns).dropna()
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        raise WeatherUnavailable(f"Open-Meteo forecast failed: {type(exc).__name__}") from exc
+    with _lock:
+        _cache[key] = (time.monotonic(), frame)
+    return frame
+
+
+@lru_cache(maxsize=4)
+def _past_year(region: Region) -> np.ndarray:
+    return np.sort(load(region)[TARGET].iloc[-8760:].to_numpy())
+
+
+@lru_cache(maxsize=1)
+def metrics() -> dict:
+    return json.loads((OUT / "metrics.json").read_text())
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def carbon_slots(lat: float, lon: float, now: datetime | None = None) -> list[dict]:
+    """96 quarter-hour slots from now. The model is hourly; slots are interpolated between hours."""
+    region = region_for(lat, lon)
+    now = now or datetime.now(timezone.utc)
+    start = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
+    weather = _weather(region, lat, lon)
+    middles = (weather.index - pd.Timedelta(minutes=30)).as_unit("s").asi8
+    starts = [start + SLOT * i for i in range(SLOTS)]
+    at = np.array([(t + SLOT / 2).timestamp() for t in starts])
+    if at[0] < middles[0] or at[-1] > middles[-1]:
+        raise WeatherUnavailable("the weather forecast does not cover the next 24 hours")
+
+    def interp(values) -> np.ndarray:
+        return np.interp(at, middles, np.asarray(values, dtype=float))
+
+    carbon = interp(trained(region).predict(features(weather, region)))
+    rad, wind, temp = (interp(weather[f"{v}_here"]) for v in ("rad", "wind", "temp"))
+    year = _past_year(region)
+    # Score: the share of hours in the past year that were dirtier than this one.
+    score = 100 * (1 - np.searchsorted(year, carbon) / len(year))
+    return [
+        {
+            "timestamp": _iso(t),
+            "global_rad_w": round(float(rad[i]), 1),
+            "wind_speed_100m_ms": round(float(wind[i]), 2),
+            "temp_2m_c": round(float(temp[i]), 1),
+            "predicted_gco2_kwh": round(float(carbon[i]), 1),
+            "renewable_score": round(float(score[i]), 1),
+        }
+        for i, t in enumerate(starts)
+    ]
+
+
+def choose_window(slots: list[dict], deadline_hours: float, duration_minutes: int = 60) -> Plan:
+    """The cleanest run of slots that still finishes by the deadline; ties go to the earliest."""
+    need = max(1, -(-duration_minutes // 15))
+    values = np.array([s["predicted_gco2_kwh"] for s in slots])
+    averages = np.convolve(values, np.ones(need) / need, mode="valid")
+    last_start = int(min(deadline_hours * 4 - need, len(averages) - 1))
+    i = int(np.argmin(averages[: max(0, last_start) + 1]))
+    start = datetime.fromisoformat(slots[i]["timestamp"].replace("Z", "+00:00"))
+    now, then = float(averages[0]), float(averages[i])
+    return Plan(start, start + SLOT * need, round(then, 1), round(now, 1), round((1 - then / now) * 100, 1))
+
+
+def plan_window(lat: float, lon: float, deadline_hours: float, duration_minutes: int = 60) -> Plan:
+    return choose_window(carbon_slots(lat, lon), deadline_hours, duration_minutes)
+
+
+def build_forecast(lat: float, lon: float, now: datetime | None = None) -> dict:
+    """The GET /api/forecast response."""
+    slots = carbon_slots(lat, lon, now)
+    plan, scores = choose_window(slots, deadline_hours=24), metrics()
+    return {
+        "meta": {
+            "lat": lat,
+            "lon": lon,
+            "data_source": DATA_SOURCE,
+            "model_mae": scores["mae"],
+            "model_r2": scores["r2"],
+            "model_training_data": TRAINING_DATA,
+            "region": region_for(lat, lon).name,
+            "fallback_reason": None,
+            "generated_at": _iso(datetime.now(timezone.utc)),
+            "validation": scores,
+        },
+        "optimal_window": {
+            "start": _iso(plan.start),
+            "end": _iso(plan.end),
+            "avg_gco2_kwh": plan.scheduled_gco2_kwh,
+            "immediate_gco2_kwh": plan.baseline_gco2_kwh,
+            "percent_cleaner": plan.percent_cleaner,
+        },
+        "slots": slots,
+    }
