@@ -6,7 +6,7 @@
    passing pointer, the page's Pause switch, and no sound. */
 import { motion } from '../../lib/motion.js'
 
-const GAP = 7, RISE = 1, BIG = 50
+const GAP = 7, RISE = 0.7, BIG = 50
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
 export function wakeSlider(wrap, { min, max, value, label, describe, onInput }) {
@@ -27,7 +27,7 @@ export function wakeSlider(wrap, { min, max, value, label, describe, onInput }) 
   }
   function paint() {
     const f = frac(), n = bars.length
-    bars.forEach((b, i) => b.toggleAttribute('data-on', i === 0 || (i + 0.5) / n <= f))
+    bars.forEach((b, i) => { b.toggleAttribute('data-on', i === 0 || (i + 0.5) / n <= f); b.style.setProperty('--i', Math.min(1, i / (n * f)).toFixed(3)) })
     wrap.style.setProperty('--at', f.toFixed(5))
     track.setAttribute('aria-valuenow', v)
     track.setAttribute('aria-valuetext', describe(v))

@@ -1,54 +1,44 @@
-<section class="results" id="results" data-section="results" data-element="I4-S2" data-tone="light" aria-labelledby="results-title">
-  <div class="results__head" data-enter-box>
-    <h2 id="results-title" data-enter="up" data-phase="0">Tested on <span data-v="hours">4,591</span> hours it had never seen</h2>
-    <p class="results__text" data-enter="up">We replayed <span data-v="from">June 1</span> to <span data-v="to">December 9, 2026</span>, with a one-hour job submitted every hour, and compared each choice with starting right away.</p>
+<section class="results" id="results" data-section="results" data-tone="light" aria-labelledby="results-title">
+  <div class="results__head">
+    <h2 id="results-title">Tested on <span data-v="hours">4,591</span> hours it had never seen</h2>
+    <p class="results__text">We replayed <span data-v="from">June 1</span> to <span data-v="to">December 9, 2026</span>, with a one-hour job submitted every hour, and compared each choice with starting right away.</p>
   </div>
-  <div class="results__limit" data-enter-box>
-    <p class="results__text" data-enter="up">It isn't always right. With a 24-hour deadline, <span data-v="dirtier">7.8%</span> of jobs ran in a dirtier hour than if they had started at once.</p>
-    <p data-enter="up"><a class="results__link" href="/app/#method">How we tested it</a></p>
+
+  <div class="results__words al num" data-element="arrow-list">
+    <p class="results__cols" aria-hidden="true"><span class="results__wide">A job can wait</span><span class="results__wide">Less CO<sub>2</sub>e on average</span><span class="results__narrow">Less CO<sub>2</sub>e when a job can wait</span></p>
+    <div class="al-rows" role="group" aria-label="How long a job can wait, and how much less CO2e it caused on average">
+      <span class="al-arrow" aria-hidden="true"><svg viewBox="0 0 90 70" fill="none" stroke="currentColor" stroke-width="9.5"><path d="M2 35h80M53 6l29 29-29 29" /></svg></span>
+      <ul>
+        <li><button class="al-pick" type="button" data-deadline="4h" aria-pressed="false"><span class="al-name">4 hours</span> <span class="al-n">5.6%</span></button></li>
+        <li><button class="al-pick" type="button" data-deadline="8h" aria-pressed="false"><span class="al-name">8 hours</span> <span class="al-n">11.6%</span></button></li>
+        <li><button class="al-pick" type="button" data-deadline="12h" aria-pressed="false"><span class="al-name">12 hours</span> <span class="al-n">17.0%</span></button></li>
+        <li><button class="al-pick" type="button" data-deadline="24h" aria-pressed="true"><span class="al-name">24 hours</span> <span class="al-n">24.3%</span></button></li>
+      </ul>
+    </div>
+    <p class="sr" role="status" data-status></p>
   </div>
-  <ol class="results__rows num" style="--max: 26.7">
-    <li class="results__row" data-enter-box data-deadline="4h" tabindex="0" style="--v: 5.6; --b: 6.7">
-      <p class="results__n" data-enter="up" data-phase="5">5.6%</p>
-      <p class="results__wait" data-enter="left" data-phase="1">less CO<sub>2</sub>e when a job can wait 4 hours</p>
-      <div class="results__track" aria-hidden="true">
-        <i class="results__bar" data-enter="line" data-phase="2" data-slow></i>
-        <i class="results__best" data-enter="line" data-axis="y" data-phase="3"></i>
-        <span class="results__us" data-enter="fade" data-phase="6">WattWindow</span>
-        <span class="results__them" data-enter="fade" data-phase="6">Best possible</span>
-      </div>
-      <p class="sr">Best possible: <span data-best>6.7%</span></p>
-      <p class="results__dirty" data-enter="fade" data-phase="6"><b>15.8%</b> of jobs ran in a dirtier hour</p>
-    </li>
-    <li class="results__row" data-enter-box data-deadline="8h" tabindex="0" style="--v: 11.6; --b: 13.3">
-      <p class="results__n" data-enter="up" data-phase="5">11.6%</p>
-      <p class="results__wait" data-enter="left" data-phase="1">8 hours</p>
-      <div class="results__track" aria-hidden="true">
-        <i class="results__bar" data-enter="line" data-phase="2" data-slow></i>
-        <i class="results__best" data-enter="line" data-axis="y" data-phase="3"></i>
-      </div>
-      <p class="sr">Best possible: <span data-best>13.3%</span></p>
-      <p class="results__dirty" data-enter="fade" data-phase="6"><b>14.4%</b> of jobs ran in a dirtier hour</p>
-    </li>
-    <li class="results__row" data-enter-box data-deadline="12h" tabindex="0" style="--v: 17; --b: 18.8">
-      <p class="results__n" data-enter="up" data-phase="5">17.0%</p>
-      <p class="results__wait" data-enter="left" data-phase="1">12 hours</p>
-      <div class="results__track" aria-hidden="true">
-        <i class="results__bar" data-enter="line" data-phase="2" data-slow></i>
-        <i class="results__best" data-enter="line" data-axis="y" data-phase="3"></i>
-      </div>
-      <p class="sr">Best possible: <span data-best>18.8%</span></p>
-      <p class="results__dirty" data-enter="fade" data-phase="6"><b>11.2%</b> of jobs ran in a dirtier hour</p>
-    </li>
-    <li class="results__row" data-enter-box data-deadline="24h" tabindex="0" style="--v: 24.3; --b: 26.7">
-      <p class="results__n" data-enter="up" data-phase="5">24.3%</p>
-      <p class="results__wait" data-enter="left" data-phase="1">24 hours</p>
-      <div class="results__track" aria-hidden="true">
-        <i class="results__bar" data-enter="line" data-phase="2" data-slow></i>
-        <i class="results__best" data-enter="line" data-axis="y" data-phase="3"></i>
-      </div>
-      <p class="sr">Best possible: <span data-best>26.7%</span></p>
-      <p class="results__dirty" data-enter="fade" data-phase="6"><b>7.8%</b> of jobs ran in a dirtier hour</p>
-    </li>
-  </ol>
+
+  <figure class="results__chart num" data-element="card-motion" style="--v: 24.3; --b: 26.7">
+    <figcaption class="results__what">CO<sub>2</sub>e from <span data-v="slips">36</span> of those jobs, compared with starting right away</figcaption>
+    <div class="cm-f-scene">
+      <ol class="cm-f-deck" role="listbox" aria-label="Replayed jobs. Left and right change pile, up and down move through it."></ol>
+      <p class="results__count" aria-hidden="true"></p>
+    </div>
+    <p class="results__axis" aria-hidden="true"><span style="--at: -10">10% more</span><span style="--at: 0">Same</span><span style="--at: 10">10% less</span><span style="--at: 20">20% less</span><span style="--at: 30">30% less</span><span style="--at: 40">40% less</span><span style="--at: 50">50%</span></p>
+    <div class="results__avg">
+      <p class="results__us">WattWindow</p>
+      <i class="results__bar"></i>
+      <p class="results__best"><span>Best possible <b data-v="best">26.7%</b></span></p>
+    </div>
+    <p class="results__read"></p>
+    <noscript><ul>
+      <li>4 hours: best possible 6.7%, and 15.8% of jobs ran in a dirtier hour</li>
+      <li>8 hours: best possible 13.3%, and 14.4% of jobs ran in a dirtier hour</li>
+      <li>12 hours: best possible 18.8%, and 11.2% of jobs ran in a dirtier hour</li>
+      <li>24 hours: best possible 26.7%, and 7.8% of jobs ran in a dirtier hour</li>
+    </ul></noscript>
+  </figure>
+
+  <p class="results__limit">It isn’t always right. With <span data-v="wait">24 hours</span> to wait, <b data-v="dirtier">7.8%</b> of jobs ran in a dirtier hour than if they had started at once. <span class="results__slips">A dark slip is a job that did.</span></p>
+  <p class="results__rule">The figures cover every replayed job. <span class="results__slips">The slips are every <span data-v="every">127</span>th one, starting with the <span data-v="first">64</span>th.</span> <a class="results__link" href="/app/#method">How we tested it</a></p>
 </section>

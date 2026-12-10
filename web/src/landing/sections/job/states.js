@@ -1,7 +1,7 @@
 // states.js — the four states of one WattWindow job, in studio-web's ui-morph state format.
 //   dur       seconds the state owns on the timeline
-//   phase(n)  the shape's geometry: w, h, r, tone ('base' | 'ink' | 'card'), tear (depth of the torn edge), fill (share of
-//             the stage it takes). n = the narrow stage: { w } is the widest it may be
+//   phase(n)  the shape's geometry: w, h, r, tone ('base' | 'ink'), fill (share of the stage it takes), dy (px below the
+//             middle), box (what must fit on the stage when that is more than the shape). n = the narrow stage: { w } is the widest it may be
 //   html(c, g, narrow)  markup at its fitted size. `data-um-hour` marks where the four quarters of the clean hour sit; the engine
 //             carries them from state to state, so the hour that was chosen is the hour that runs and the hour on the receipt
 //   hour      how those quarters look at rest: `solid` (strength of the unfilled part) and `ring` (an edge, for light paper);
@@ -80,14 +80,13 @@ export const LIB = {
     say: (c) => `the same command running from ${c.start} to ${c.end}`,
   },
 
-  receipt: {
+  // The running panel becomes the front of a small printer, rendered in Cycles (web/film/receipt.py). This is only its front:
+  // the rendered frames lie on it as soon as it stands still, and print by the clock, not by the scroll (print.js).
+  print: {
     dur: 1.2, rest: 1.2,
-    phase: (n) => (n ? { w: Math.min(n.w, 328), h: 312, r: 3, tone: 'card', tear: 8 } : { w: 430, h: 556, r: 4, tone: 'card', tear: 9 }),
-    hour: { solid: 1, ring: 1, lag: 0.02 },
-    html: (c) => `<div class="um-receipt"><p class="um-cmd">${c.command}</p><p class="um-ran">Ran ${c.start} to ${c.end}</p>
-      <div class="um-compare"><p><b>${c.then} g</b> per kWh</p><div class="um-hours" style="width:${c.share}%">${quarters()}</div>
-        <p>instead of <b>${c.now} g</b> at midnight</p><div class="um-dirty"></div></div>
-      <p class="um-total"><b>${c.percent}%</b> <span>less CO<sub>2</sub>e</span></p></div>`,
-    say: (c) => `a receipt: ran ${c.start} to ${c.end}, ${c.then} g per kWh instead of ${c.now} g at midnight, ${c.percent}% less CO2e`,
+    phase: () => ({ w: 520, h: 110, r: 20, tone: 'ink', dy: 330, box: [720, 860] }),
+    html: (c) => `<div class="um-front"><span>${c.command}</span><span>Done</span></div>`,
+    still: '<img class="um-print-still" src="/receipt/still.webp" width="1224" height="1462" loading="lazy" alt="">',
+    say: (c) => `a small printer with its receipt: ran ${c.start} to ${c.end}, ${c.then} g per kWh instead of ${c.now} g at midnight, ${c.percent}% less CO2e`,
   },
 };

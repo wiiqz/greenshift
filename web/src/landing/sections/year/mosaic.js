@@ -7,7 +7,9 @@
 //   items: { line, step, ... }; order: line numbers in the order to show them; peak: true for one item per line
 //   m.open(ms, then)   draws the lines in, first to last
 //   m.set(order, ms)   moves the lines to a new order
-//   m.focus(k)         reads items[k] in the card
+//   m.focus(k)         reads items[k] in the card, at once
+//   m.travel(k)        → step(t): the reading glides from its cell to items[k], over the lines between; at t = 1 the card opens
+//   m.shows(k)         is that record on the screen?
 //   m.finish()         jumps to the end of whatever is moving
 
 const SPREAD = 46        // lines that are opening at the same time while the picture draws in
@@ -23,11 +25,11 @@ export function initMosaic(fig, { items, lines, steps, order, colour, peak, empt
   const fills = items.map(colour), byLine = Array.from({ length: lines }, () => []), peaks = new Int32Array(lines)
   items.forEach((it, k) => { byLine[it.line].push(k); if (peak(it)) peaks[it.line] = k })
 
-  const slot = new Float64Array(lines); let from = null, to = null                             // where each line is, in lines
+  const slot = new Float64Array(lines); let from = null, to = null, shown = order                            // where each line is, in lines
   let opened = 0, raf = 0, job = null, cursor = -1, flip = false, dpr = 1, W = 0, H = 0, L = 0, S = 0
 
   function arrange(next) {
-    to = new Float64Array(lines); next.forEach((line, n) => { to[line] = n })
+    shown = next; to = new Float64Array(lines); next.forEach((line, n) => { to[line] = n })
     grid.fill(-1); items.forEach((it, k) => { place[k] = to[it.line] * steps + it.step; grid[place[k]] = k })
   }
 
@@ -69,29 +71,33 @@ export function initMosaic(fig, { items, lines, steps, order, colour, peak, empt
     if (cursor > -1) mark(cursor)
   }
 
-  function mark(k) {
-    const it = items[k], show = opened === 1
-    ring.hidden = strip.hidden = card.hidden = !show; if (!show) return
-    const wide = Math.max(LINE, L * 3), a = clamp((slot[it.line] + 0.5) * L - wide / 2, 0, lines * L - wide)
-    // the whole line, wider
+  // the line that is being read, wider, with the ring on one hour; `at` and `step` are fractions while it travels
+  function strike(line, at, step) {
+    const wide = Math.max(LINE, L * 3), a = clamp((at + 0.5) * L - wide / 2, 0, lines * L - wide)
     const gap = hair(), len = flip ? cv.width : cv.height, w = Math.round(wide * dpr)
     strip.width = flip ? len : w; strip.height = flip ? w : len
     strip.style.width = `${strip.width / dpr}px`; strip.style.height = `${strip.height / dpr}px`
-    for (const n of byLine[it.line]) { sctx.fillStyle = fills[n]; rect(sctx, 0, w, edge(items[n].step, S), edge(items[n].step + 1, S) - gap) }
+    for (const n of byLine[line]) { sctx.fillStyle = fills[n]; rect(sctx, 0, w, edge(items[n].step, S), edge(items[n].step + 1, S) - gap) }
     strip.style.transform = flip ? `translate(0, ${a}px)` : `translate(${a}px, 0)`
-    // the ring
-    const s0 = edge(it.step, S) / dpr, s1 = (edge(it.step + 1, S) - gap) / dpr
+    const s0 = edge(step, S) / dpr, s1 = (edge(step + 1, S) - gap) / dpr
     const box = flip ? [s0, a, s1 - s0, wide] : [a, s0, wide, s1 - s0]
     Object.assign(ring.style, { transform: `translate(${box[0] - 4}px, ${box[1] - 4}px)`, width: `${box[2] + 8}px`, height: `${box[3] + 8}px` })
+    return { a, wide, mid: (s0 + s1) / 2 }
+  }
+
+  function mark(k) {
+    const it = items[k], show = opened === 1
+    ring.hidden = strip.hidden = card.hidden = !show; if (!show) return
+    const { a, wide, mid } = strike(it.line, slot[it.line], it.step)
     // the card: beside the line, or above it when turned so a finger does not cover it
     const cw = card.offsetWidth, ch = card.offsetHeight
     let x, y
     if (flip) {
-      x = Math.min(W - cw, Math.max(0, (s0 + s1) / 2 - cw / 2)); y = a - ch - 14
+      x = Math.min(W - cw, Math.max(0, mid - cw / 2)); y = a - ch - 14
       if (y < 0 || y + fig.getBoundingClientRect().top < SAFE_TOP) y = a + wide + 14
     } else {
       x = a + wide + 16; if (x + cw > W) x = a - cw - 16
-      y = clamp((s0 + s1) / 2 - ch / 2, 0, H - ch)
+      y = clamp(mid - ch / 2, 0, H - ch)
     }
     card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
   }
@@ -99,7 +105,17 @@ export function initMosaic(fig, { items, lines, steps, order, colour, peak, empt
   function focus(k, live = false) {
     if (k === cursor || k < 0) return
     cursor = k; card.setAttribute('aria-live', live ? 'polite' : 'off'); card.hidden = opened !== 1
-    card.innerHTML = describe(items[k]); mark(k)
+    card.removeAttribute('data-away'); card.innerHTML = describe(items[k]); mark(k)
+  }
+
+  function travel(k) {
+    const a = items[cursor], b = items[k], mix = (p, q, t) => p + (q - p) * t
+    card.setAttribute('data-away', '')
+    return (t) => {
+      if (t === 1) { cursor = -1; return focus(k) }
+      const at = mix(slot[a.line], slot[b.line], t)
+      strike(shown[Math.round(at)], at, mix(a.step, b.step, t))
+    }
   }
 
   // one clock for both moves
@@ -120,7 +136,7 @@ export function initMosaic(fig, { items, lines, steps, order, colour, peak, empt
   let down = null, scrub = false
   cv.addEventListener('pointerdown', (e) => { down = e; scrub = false })
   cv.addEventListener('pointermove', (e) => {
-    if (job || opened !== 1) return
+    if (job || opened !== 1 || fig.closest('[data-playing]')) return
     if (e.pointerType === 'touch' && !scrub) {
       const dx = Math.abs(e.clientX - down.clientX), dy = Math.abs(e.clientY - down.clientY)
       if (dx < 8 || dx < dy) return
@@ -149,7 +165,13 @@ export function initMosaic(fig, { items, lines, steps, order, colour, peak, empt
   layout()
 
   return {
-    finish, focus,
+    finish, travel,
+    focus(k) { cursor = -1; focus(k) },
+    shows(k) {
+      if (!flip) return true
+      const y = fig.getBoundingClientRect().top + (slot[items[k].line] + 0.5) * L
+      return y > SAFE_TOP && y < innerHeight - LINE
+    },
     open(ms, then) { finish(); if (!ms) { opened = 1; draw(); return then?.() } run(ms, (t) => { opened = 1 - (1 - t) ** 1.5 }, then) },
     set(next, ms) {
       finish(); from = slot.slice(); arrange(next)

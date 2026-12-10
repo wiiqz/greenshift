@@ -1,5 +1,5 @@
-/* One number across the page, and the machines that make it standing on the section's floor. */
-.lab { display: grid; grid-template-columns: minmax(0, 1fr) 34.8%; padding: var(--gap-section) var(--pad) 0; background: var(--color-sunken); overflow: clip; }
+/* One number across the page, and the machines that make it standing on the section's floor; about one screen tall. */
+.lab { display: grid; grid-template-columns: minmax(0, 1fr) 34.8%; padding: min(var(--gap-section), 11svh) var(--pad) 0; background: var(--color-sunken); overflow: clip; }
 .lab > * { grid-column: 1 / -1; }
 .lab__big { margin: 0.15em 0 0 -0.06em; font: 600 min(18vw, 24rem) / 0.86 var(--font-display); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.04em; white-space: nowrap; }
 .lab .lab__of { grid-column: 1; margin-top: 0.7em; font: 500 var(--t-statement) / 1.1 var(--font-display); letter-spacing: -0.025em; }

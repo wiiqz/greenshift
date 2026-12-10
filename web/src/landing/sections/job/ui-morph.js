@@ -33,9 +33,9 @@ const ZOOM = [0.55, 2.5];               // small states never blow up past 2.5×
 const CHASE = 0.1;                      // the shown t chases the scroll position with this time constant (s)
 
 /** section: the pinned section · root: .um · steps: one text block per state · states: [{ type, …content }] */
-export function uiMorph({ section, root, steps, states }) {
+export function uiMorph({ section, root, steps, states, onFrame }) {
   const stage = root.querySelector('.um-stage'), pin = root.querySelector('.um-pin'), stacked = matchMedia('(max-width: 899px) and (orientation: portrait)');
-  const colours = Object.fromEntries(['base', 'ink', 'card'].map((k) => [k, rgbOf(getComputedStyle(root).getPropertyValue(`--um-${k}`).trim())]));
+  const colours = Object.fromEntries(['base', 'ink'].map((k) => [k, rgbOf(getComputedStyle(root).getPropertyValue(`--um-${k}`).trim())]));
   stage.insertAdjacentHTML('beforeend', `<div class="um-cam"><div class="um-shade"></div><div class="um-shape"></div></div>${CURSOR}`);
   const cam = stage.querySelector('.um-cam'), shade = stage.querySelector('.um-shade'), shape = stage.querySelector('.um-shape'), cur = stage.querySelector('.um-cursor');
   stage.setAttribute('role', 'img');
@@ -69,9 +69,9 @@ export function uiMorph({ section, root, steps, states }) {
       });
       s.el.style.display = 'none';
     }
-    const zoomOf = (g) => { const [fw, fh] = narrow ? FILL_NARROW : FILL; return clamp(Math.min((SW * (g.fill || fw)) / g.w, (SH * fh) / g.h), ...ZOOM); };
+    const zoomOf = (g) => { const [fw, fh] = narrow ? FILL_NARROW : FILL; if (g.box) return Math.min((SW * 0.98) / g.box[0], (SH - (narrow ? 0 : 96)) / g.box[1], 1.6); return clamp(Math.min((SW * (g.fill || fw)) / g.w, (SH * fh) / g.h), ...ZOOM); };
     const at = (f) => st.map((s) => [s.start, f(s)]);
-    tr = { w: track(at((s) => s.g.w)), h: track(at((s) => s.g.h)), r: track(at((s) => s.g.r)), z: track(at((s) => Math.log(zoomOf(s.g))), 20, 1), tear: track(at((s) => s.g.tear || 0), 14, 1) };
+    tr = { w: track(at((s) => s.g.w)), h: track(at((s) => s.g.h)), r: track(at((s) => s.g.r)), z: track(at((s) => Math.log(zoomOf(s.g))), 20, 1), dy: track(at((s) => (s.g.dy ?? 0) + (s.g.box && !narrow ? 8 : 0)), 18, 1) };
     tr.col = [0, 1, 2].map((ch) => track(at((s) => colours[s.g.tone][ch]), 20, 1));
     // the drawn cursor: presses the button, then leaves the computer to it
     const K = { x: [], y: [] };
@@ -81,7 +81,7 @@ export function uiMorph({ section, root, steps, states }) {
     const carry = st.filter((s) => s.hour.length);
     trHour = hours.map((_, j) => { const of = (f, w, z) => track(carry.map((s) => [s.start + j * (s.def.hour.lag || 0), f(s)]), w, z);
       return { x: of((s) => s.hour[j].x, 16), y: of((s) => s.hour[j].y, 16), w: of((s) => s.hour[j].w, 16), h: of((s) => s.hour[j].h, 16), solid: of((s) => s.def.hour.solid, 22, 1), ring: of((s) => s.def.hour.ring, 22, 1) }; });
-    trHour.from = carry[0].start;
+    trHour.from = carry[0].start; trHour.until = carry.at(-1).end;
   }
 
   // ---------- one frame, a pure function of t ----------
@@ -90,13 +90,11 @@ export function uiMorph({ section, root, steps, states }) {
   function seek(t) {
     t = clamp(t, 0, T);
     const z = Math.exp(tr.z(t)), own = st.find((s) => t < s.end) || st[st.length - 1];
-    const w = tr.w(t), h = tr.h(t), r = Math.min(tr.r(t), w / 2, h / 2), tear = tr.tear(t);
+    const w = tr.w(t), h = tr.h(t), r = Math.min(tr.r(t), w / 2, h / 2), dy = tr.dy(t);
     const press = 1 - 0.045 * st.reduce((v, s) => v + (s.def.shapePress || []).reduce((u, tp) => u + pulse(spring, t - s.start - tp), 0), 0);
     cam.style.transform = `scale(${z.toFixed(5)})`;
-    for (const el of [shade, shape]) Object.assign(el.style, { left: (-w / 2).toFixed(2) + 'px', top: (-h / 2).toFixed(2) + 'px', width: w.toFixed(2) + 'px', height: h.toFixed(2) + 'px', borderRadius: r.toFixed(2) + 'px', transform: press < 0.9999 ? `scale(${press.toFixed(4)})` : '' });
-    shade.style.height = (h - tear).toFixed(2) + 'px';   // the shadow starts where the teeth do, so it shows between them
+    for (const el of [shade, shape]) Object.assign(el.style, { left: (-w / 2).toFixed(2) + 'px', top: (dy - h / 2).toFixed(2) + 'px', width: w.toFixed(2) + 'px', height: h.toFixed(2) + 'px', borderRadius: r.toFixed(2) + 'px', transform: press < 0.9999 ? `scale(${press.toFixed(4)})` : '' });
     shape.style.background = `rgb(${tr.col.map((c) => Math.round(clamp(c(t), 0, 255)))})`;
-    shape.style.setProperty('--tear', tear.toFixed(2) + 'px'); shape.classList.toggle('um-torn', tear > 0.05);
 
     let hour = null;
     for (const s of st) {
@@ -108,8 +106,9 @@ export function uiMorph({ section, root, steps, states }) {
       ls.left = ((w - s.g.w) / 2).toFixed(2) + 'px'; ls.top = ((h - s.g.h) / 2).toFixed(2) + 'px';
     }
     hours.forEach((el, j) => {
-      const k = trHour[j], on = t > trHour.from, H = k.h(t), grow = hour?.grow ? hour.grow(j) : 1;
+      const k = trHour[j], left = spring(t - trHour.until, 40, 1), on = t > trHour.from && left < 0.99, H = k.h(t), grow = hour?.grow ? hour.grow(j) : 1;
       el.style.display = on ? 'block' : 'none'; if (!on) return;
+      el.style.opacity = (1 - left).toFixed(3);
       // laid out 8 times too big and scaled down: boxes snap to whole pixels, and these are 3 px wide on a phone
       Object.assign(el.style, { transform: `translate(${(w / 2 + k.x(t)).toFixed(2)}px, ${(h / 2 + k.y(t) + H * (1 - grow)).toFixed(2)}px) scale(0.125)`, width: (k.w(t) * 8).toFixed(1) + 'px', height: (H * grow * 8).toFixed(1) + 'px' });
       el.style.setProperty('--p', (hour?.p?.[j] ?? 1).toFixed(4)); el.style.setProperty('--solid', clamp(k.solid(t)).toFixed(3)); el.style.setProperty('--ring', clamp(k.ring(t)).toFixed(3));
@@ -120,6 +119,7 @@ export function uiMorph({ section, root, steps, states }) {
     cur.style.transform = `translate(${sx.toFixed(2)}px, ${sy.toFixed(2)}px) scale(${(1 - 0.14 * cp).toFixed(4)})`;
     cur.style.opacity = (1 - smooth((t - st[0].end - 0.15) / 0.35)).toFixed(3);
     steps.forEach((li, i) => li.toggleAttribute('data-on', i === own.i));
+    onFrame?.(t - st.at(-1).start, dy - st.at(-1).g.dy);
   }
 
   // ---------- the scroll clock: state i runs from the moment step i comes up beside the stage until step i + 1 does ----------
@@ -148,13 +148,14 @@ export function uiMorph({ section, root, steps, states }) {
     const cells = states.map((c, i) => {
       const def = LIB[c.type], g = def.phase({ w: 340 }), cell = document.createElement('div');
       cell.className = 'um-cellbox'; cell.setAttribute('role', 'img'); cell.setAttribute('aria-label', def.say(c));
-      cell.innerHTML = `<div class="um-shape${g.tear ? ' um-torn' : ''}" style="width:${g.w}px;height:${g.h}px;border-radius:${g.r}px;background:var(--um-${g.tone});--tear:${g.tear || 0}px" aria-hidden="true"><div class="um-layer um-narrow um-on-${g.tone}" style="display:block;inset:0">${def.html(c, g, true)}</div></div>`;
+      cell.innerHTML = def.still ?? `<div class="um-shape" style="width:${g.w}px;height:${g.h}px;border-radius:${g.r}px;background:var(--um-${g.tone})" aria-hidden="true"><div class="um-layer um-narrow um-on-${g.tone}" style="display:block;inset:0">${def.html(c, g, true)}</div></div>`;
+      if (def.still) { steps[i].prepend(cell); return { cell, g }; }
       const layer = cell.querySelector('.um-layer'), out = def.update?.(layer, { tau: def.rest, c, g, narrow: true, S: spring });
       layer.querySelectorAll('.um-hour').forEach((el, j) => { el.style.setProperty('--p', out?.p[j] ?? 1); el.style.setProperty('--solid', def.hour.solid); el.style.setProperty('--ring', def.hour.ring); });
       steps[i].prepend(cell);
       return { cell, g };
     });
-    const fit = () => cells.forEach(({ cell, g }) => { cell.firstElementChild.style.transform = `translate(-50%, -50%) scale(${Math.min(1.5, (cell.clientWidth * 0.88) / g.w, (cell.clientHeight * 0.86) / g.h).toFixed(4)})`; });
+    const fit = () => cells.forEach(({ cell, g }) => { if (g.box) return; cell.firstElementChild.style.transform = `translate(-50%, -50%) scale(${Math.min(1.5, (cell.clientWidth * 0.88) / g.w, (cell.clientHeight * 0.86) / g.h).toFixed(4)})`; });
     fit();
     return { fit, remove: () => cells.forEach(({ cell }) => cell.remove()) };
   }

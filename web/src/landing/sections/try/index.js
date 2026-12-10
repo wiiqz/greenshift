@@ -1,5 +1,5 @@
+import { baton, hold, travel, tween } from '../../lib/baton.js'
 import { chooseWindow, grams, slotsFrom } from '../../lib/forecast.js'
-import { motion } from '../../lib/motion.js'
 import { clock, digits, hourLabels, mount as scrubber, wrapDay } from './time-scrubber.js'
 
 const START = 21 * 60                                        // 9:00 PM
@@ -116,7 +116,7 @@ export function mount(root) {
 
   // the strip: a pointer, a finger or the arrow keys read one bar
   const under = (e) => {
-    if (tool.hasAttribute('data-moving')) return
+    if (tool.closest('[data-moving], [data-playing]')) return
     const i = Math.floor((e.clientX - strip.getBoundingClientRect().left - pad) / pitch)
     point(i >= 0 && i < 96 ? i : null)
   }
@@ -134,18 +134,17 @@ export function mount(root) {
     point(Math.max(0, Math.min(95, to)))
   })
 
-  // First sight: the clock winds three hours forward to 9:00 PM, which shows that it turns. A touch or a key ends it.
-  if (motion.paused) return
-  const seen = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting || dial.busy || pos !== START) return
-    seen.disconnect()
-    dial.jump(START - 180)
-    const arrive = new IntersectionObserver(([a]) => {
-      if (a.intersectionRatio < 0.25) return
-      arrive.disconnect()
-      if (!dial.busy && pos === START - 180) dial.goTo(START)
-    }, { threshold: 0.25 })
-    arrive.observe(tool)
+  // The clock turns back three hours and returns, once: the start stays where it is and the saving changes. A hand takes over
+  // wherever the clock has got to.
+  const turn = baton.join(root, {
+    view: [$('.try__press'), $('.try__answer')], hover: tool,
+    async play(signal) {
+      signal.addEventListener('abort', () => (signal.reason === 'touch' ? dial.goTo(Math.round(pos / 15) * 15) : dial.jump(START)))
+      const wind = (a, b) => tween(1400, (t) => dial.jump(a + (b - a) * travel(t)), signal)
+      await wind(START, START - 180)
+      await hold(2000, signal)
+      await wind(START - 180, START)
+    },
   })
-  seen.observe(tool)
+  tool.addEventListener('wheel', (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) turn.stop() }, { capture: true, passive: true })   // a sideways swipe turns the clock
 }

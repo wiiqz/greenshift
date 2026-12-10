@@ -23,6 +23,10 @@
 .close__cmd { display: flex; align-items: stretch; min-height: 60px; margin-top: 12px; border-radius: 12px; background: var(--color-base); color: var(--color-on-base); }
 .close__cmd code { align-self: center; padding: 10px 8px 10px 20px; font: 500 1.0625rem / 1.5 var(--font-mono); }
 .close__cmd code span { white-space: nowrap; }
+/* the command's place is as wide as the longest one, so nothing beside it moves; a roll leaves and arrives through a fade */
+.close__roll { display: inline-block; width: 19ch; height: 1.5em; vertical-align: top; }
+.close__roll:has(b) { overflow: hidden; -webkit-mask-image: linear-gradient(transparent, black 12%, black 88%, transparent); mask-image: linear-gradient(transparent, black 12%, black 88%, transparent); }
+.close__roll b { display: block; font-weight: inherit; }
 .close__copybtn { flex: none; min-width: 6.4em; margin: 6px; padding: 0 14px; border-radius: 8px; background: var(--night); color: var(--color-on-base); font: 600 var(--t-small) / 1 var(--font-sans); transition: background 0.16s, color 0.16s; }
 .close__copybtn:hover, .close__copybtn:focus-visible { background: var(--color-ground); color: var(--color-ink); }
 .close__copybtn:focus-visible { outline: 2px solid var(--color-on-base); outline-offset: 2px; }
@@ -56,3 +60,4 @@
   .close__copybtn { min-width: 5.8em; padding: 0 10px; }
   .close__foot { flex-direction: column; align-items: flex-start; justify-content: flex-end; }
 }
+@media (max-width: 359px) { .close__cmd code { font-size: 0.8125rem; } }   /* the longest command still fits beside Copy */

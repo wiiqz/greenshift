@@ -7,14 +7,33 @@ Two pages: the landing page at `/` (Persuade) and the dashboard at `/app/` (Oper
 **The one idea:** the name is the interface. The window in the word lets the light fall on the cleanest hour.
 ## Hero spec
 - **Message:** WattWindow holds your work until the Texas grid is at its cleanest, then starts it before your deadline.
-- **Type-led.** "Wait for the window" at 12.4vw. The second o opens to 1.85 em and fills yellow, and a yellow shaft falls from it onto 12:15 PM.
+- **Type-led.** "Wait for the window" at 12.4vw. The second o opens to 1.85 em, full of yellow, and a yellow shaft falls from it onto 12:15 PM. Then the yellow draws back to its own hour and the o shows the sky of the hours behind it.
 - **Stage:** 48 slats across one day. Each shows the recorded forecast for its half hour: the cleaner the hour, the higher and whiter the light.
-- **Onset:** the light rises in 1.2 s while the o opens. `train.py` slides from midnight to the clean hour. Nothing blocks the button or the scroll.
+- **Onset, 2.2 s, cause before effect:** the light rises, `train.py` walks from midnight to 12:15 PM with the time above it, its arrival opens the o, and the light falls on it. Nothing blocks the button or the scroll.
+- **At rest:** two more jobs from the dashboard's presets, `pytest -q` and `ffmpeg`, walk in at 6 and 10.5 s and stack in the same beam. Then it stays still.
 - **Still:** reduced motion shows the last frame.
+
+## The shot: hero to year
+One rendered camera move, scrubbed by native scroll and reversible (`film/`, Blender Cycles, 120 frames). The hero's wall turns out to stand in a room. Its floor is the past year: 8,760 blocks, one per hour, whose heights are the measured data. `train.py` comes down the beam and walks over the days, each day's cleanest hour lights up behind it, and the camera rises until the floor lies flat as the live chart.
+- **Seams:** frame 0 lies on the live hero and the last frame lies on the live chart, at any desktop size. Text, light and chart are live before and after.
+- **Weight:** 7.0 MB at 1920 px or 3.8 MB at 1200 px, keyframes first. Phones get the 1200 px set up to frame 73, where their version ends.
+- **Still:** three frames that change with the scroll, on a shorter stage. If the frames fail to load, the hero's light stays and the chart appears by itself.
+
+## What moves by itself
+Each piece is caused by something, ends by itself, stops for good when the visitor touches its section, and obeys Pause motion. One queue (`src/landing/lib/baton.js`) plays these one at a time, while their section is on screen:
+
+| Section | What happens, and why | Length | Rests on |
+|---|---|---|---|
+| Year | the reading strip visits four days: a Saturday when noon was no help, the year's cleanest hour, a spring day with a 3x swing, the year's dirtiest hour | 19 s, once | Nov 29, 7 PM |
+| Try | the clock winds back from 9 PM to 6 PM: the start stays at 12:15 PM, the saving changes | 4.8 s, once | 9 PM |
+| Lab | the machines drop to 12 W and wait, then start in a wave | 15.6 s, once | all running |
+| Close | the command line takes another command, then the first one again | 4.5 s, once | `python train.py` |
+
+Outside the queue: the hero's two later jobs; the receipt, which prints when its panel lands, then window light crosses it three times; and the replayed jobs in Results, which sort themselves through the four deadlines in 8 s as soon as their chart is on screen, even while scrolling, so nobody reads an unsorted pile.
 
 ## Element plan
 Intensity: Required plan (a dashboard's marketing page), above its 4 to 8 because William asked for at least 10
-Moments: home: gm-light, I3-23
+Moments: home: frame-scrubber (the shot), card-motion
 
 | Element | Page / section | Template | Why it is earned here | Phone · reduced motion |
 |---|---|---|---|---|
@@ -22,11 +41,13 @@ Moments: home: gm-light, I3-23
 | I7-C2 | home / hero | templates/replicas/I7-C2 | the o of "window" is the window | three lines, o opens to the margin · open from the start |
 | I4-C10 | home / hero and close | templates/hover-kit | the button turns to say what happens next: set a deadline | first tap follows the link · faces swap |
 | MO-06 | home / nav | templates/replicas/MO | the bar takes the tone of the hour it is over, night or day | menu sheet · instant |
-| I7-B9 | home / statement | templates/replicas/I7-B9 | a job's footprint fills in as the day passes | full width · all ink |
+| frame-scrubber | home / shot | templates/frame-scrubber | the window's light falls on a year of real hours | ends on the lit year · three stills |
+| I7-B9 | home / shot | templates/replicas/I7-B9 | a job's footprint fills in as the camera moves | on the dark floor · all ink |
 | I3-23 | home / year | templates/record-mosaic | a year of hours, one cell each; the noon sun draws a yellow line | turned: hours across, days down · drawn at once |
 | time-scrubber | home / try | templates/handfeel/elements/time-scrubber | the clock you turn to the moment you press run | ruler centred, strip below · no coast |
-| ui-morph | home / job | templates/ui-morph | one job is one shape: button, wait, run, receipt | stage sticks on top · a strip of stills |
-| I4-S2 | home / results | templates/enter-kinds | meter readings appear in the order you read them | rows stack · all there at once |
+| ui-morph | home / job | templates/ui-morph | one job is one shape: button, wait, run, and the front of a rendered printer that prints the receipt | stage sticks on top · a strip of stills |
+| card-motion | home / results | templates/card-motion | 36 real replayed jobs sort themselves by what waiting saved them | smaller stage · the 24 hour arrangement |
+| arrow-list | home / results | templates/arrow-list | the four deadlines, as words you can press | a four-way switch · same |
 | wake-slider | home / lab | templates/handfeel/elements/wake-slider | a lab's machines as a row of meter bars | fewer bars · value only, no wake |
 | E61 | home / questions | templates/reading/questions.html | straight answers about the grid, limits included | accordion · no slide |
 | I6-A2 | home / close | templates/replicas/I6-A2 | the Gulf sky: night levels out and the window opens | steeper curve · last frame |
@@ -36,11 +57,11 @@ Moments: home: gm-light, I3-23
 ## Wireframe (one loud thing per view)
 ```
 hero      LOUD    night blue   WAIT FOR THE WIND[====]W, light, train.py
-statement quiet   ground       inks in under the scroll
-year      LOUD    ground       365 x 24 cells, yellow = cleanest hour of each day
+shot      LOUD    night → day  the light falls on a year of hours; the statement inks in
+year      quiet   ground       365 x 24 cells, yellow = cleanest hour of each day
 try       medium  base blue    the clock you drag, the forecast strip, the answer
-job       LOUD    ground       one shape through four states
-results   quiet   ground       four deadlines, cut against best possible
+job       medium  ground       one shape through four states, then the printer
+results   LOUD    ground       36 replayed jobs re-sort as the deadline grows
 lab       medium  sunken       wake slider, tonnes a year
 questions quiet   ground       list and pane
 close     medium  night → day  horizon levels, last button, footer

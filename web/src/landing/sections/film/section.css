@@ -1,0 +1,23 @@
+/* The hero, the film and the first screen of the year share one pinned stage. The hero's words scroll over it. */
+.shot { position: relative; height: 500svh; background: linear-gradient(var(--night) 60%, var(--color-ground) 60%); }
+.shot--still { height: 330svh; }
+.shot__stage { position: sticky; top: 0; height: 100svh; min-height: 640px; overflow: clip; background: color-mix(in oklab, var(--color-ground) calc(var(--dawn, 0) * 100%), var(--night)); }
+.shot__film { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.shot > .hero { position: absolute; inset: 0 0 auto; }
+.shot__words { position: absolute; left: var(--pad); top: clamp(104px, 17svh, 190px); max-width: 9.3em; font: 600 clamp(1.625rem, min(2.55vw, 4.9svh), 3rem) / 1.06 var(--font-display); letter-spacing: -0.03em; color: var(--color-ground); opacity: 0; pointer-events: none; }
+.shot__words .w { color: color-mix(in oklab, var(--color-ground) var(--ink, 0%), #4f93a8); }
+
+/* The film lands on the year's chart. Until then the chart is hidden and its words wait. */
+.shot + .year { position: relative; margin-top: -100svh; background: none; }
+.shot + .year :is(.year__head, .year__bar, .year__hours, .year__days, .year__source) { transition: opacity 0.45s var(--ease-out); }
+.shot + .year[data-away] :is(.year__head, .year__bar, .year__hours, .year__days, .year__source) { opacity: 0; }
+.shot + .year .mo-fig { transition: opacity 0.2s linear; }
+.shot + .year[data-await] .mo-fig { opacity: 0; visibility: hidden; transition: none; }
+@media (max-width: 767px) {
+  .shot { height: 350svh; }
+  .shot--still { height: 250svh; }
+  .shot__stage::after { content: ''; position: absolute; inset: 0; background: var(--color-ground); opacity: var(--dawn, 0); pointer-events: none; }
+  .shot + .year { margin-top: -86svh; }
+  .shot + .year[data-away] .mo-fig { opacity: 0; }
+  .shot__words { right: var(--pad); max-width: none; top: auto; bottom: 36px; font-size: clamp(1.625rem, 7.4vw, 2.25rem); }
+}

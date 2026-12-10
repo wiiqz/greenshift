@@ -1,10 +1,10 @@
 // From studio-web templates/replicas/I7-C2 (after the chapter headlines on rivian.com/r2; our code). The acting letter is the
 // real "o": its halves are clipped and pulled apart, and bars of its own measured stroke fill the gap, so frame 0 is the
-// font's o exactly. Here the o of "window" opens and fills with the clean hour's yellow.
+// font's o exactly. Here Here the o of "window" opens full of the clean hour's yellow, which then draws back to its own hour and leaves the sky.
 
 const F = 1 / 30;
 export const OPT = {
-  window: { stretch: 1.85, dur: 36 * F, ease: [0.33, 0, 0.2, 1], fill: 48 * F, fillEase: [0.333, 0, 0.3, 1] },
+  window: { stretch: 1.85, dur: 24 * F, ease: [0.25, 0.6, 0.2, 1], fill: 26 * F, fillEase: [0.3, 0.3, 0.3, 1] },
   margin: 8,          // px kept between the stretched word and the column edge
 };
 
@@ -68,7 +68,7 @@ class Head {
     this.copy = span('so__copy', 'o'); this.copy.setAttribute('aria-hidden', 'true');
     this.base = span('so__base'); this.base.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
     this.bars = [span('so__bar'), span('so__bar')];
-    this.fill = span('so__fill');
+    this.fill = span('so__fill'); this.sky = span('so__sky'); this.fill.append(this.sky); this.drained = 0;
     so.append(this.fill, this.real, this.base, this.copy, ...this.bars);
     this.so = so;
     // the words that move: whole words, or the letters around the o in its own word
@@ -111,24 +111,28 @@ class Head {
       const full = (ink.right[0] - ink.left[1]) * fs + s + 2;
       Object.assign(this.fill.style, { left: (ink.left[1] * fs - 1).toFixed(2) + 'px', top: top.toFixed(2) + 'px', height: h.toFixed(2) + 'px',
         width: (full * f).toFixed(2) + 'px', borderRadius: (h / 2).toFixed(2) + 'px', display: f > 0 ? '' : 'none' });
+      if (f === 1) this.paintSky(full);
     }
   }
 }
 
-/** Plays once: `hold` keeps the plain word for a beat, then the o opens. Still mode shows the open window at once. */
-export function actingHeadline(h, { still, hold = 0.25, onDone = () => {} }) {
-  const head = new Head(h); let done = still, t0 = null;
-  document.fonts.ready.then(() => {
-    head.measure();
-    if (still) { head.render(Infinity); onDone(); return; }
-    head.render(0);
-    const frame = (now) => {
-      t0 ??= now; const t = (now - t0) / 1000 - hold;
-      head.render(document.hidden ? Infinity : Math.max(0, t));
-      if (t > 1.7 || document.hidden) { done = true; onDone(); } else requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  });
+// the yellow draws back from the far end to its own hour
+Head.prototype.paintSky = function (width) {
+  if (!this.behind) return;
+  const { image, beam } = this.behind(this.fill.getBoundingClientRect().left, width), edge = width + (beam - width) * this.drained;
+  this.sky.style.backgroundImage = image; this.sky.style.clipPath = `inset(0 0 0 ${edge.toFixed(1)}px)`;
+  this.sky.style.opacity = 1; this.fill.style.backgroundImage = this.drained === 1 ? image : '';
+};
+
+/** open(): the o opens, once. drain(): its yellow draws back to the hour it means. Still mode shows the end at once. */
+export function actingHeadline(h, { still, sky }) {
+  const head = new Head(h); let t = still ? Infinity : 0; head.behind = sky; head.drained = still ? 1 : 0;
+  const run = (seconds, step) => { let t0; const frame = (now) => { t0 ??= now; const k = document.hidden ? 1 : Math.min(1, (now - t0) / 1000 / seconds); step(k); if (k < 1) requestAnimationFrame(frame); }; requestAnimationFrame(frame); };
+  const ready = document.fonts.ready.then(() => { head.measure(); head.render(t); });
   let timer = 0;
-  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { head.measure(); if (done) head.render(Infinity); }, 120); });
+  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { head.measure(); head.render(t); }, 120); });
+  return {
+    open: () => ready.then(() => run(OPT.window.fill, (k) => { t = k === 1 ? Infinity : k * OPT.window.fill; head.render(t); })),
+    drain: () => ready.then(() => run(0.75, (k) => { head.drained = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; if (t === Infinity) head.render(t); })),
+  };
 }

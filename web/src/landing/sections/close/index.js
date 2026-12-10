@@ -1,3 +1,4 @@
+import { baton, hold, travel, tween } from '../../lib/baton.js'
 import { motion } from '../../lib/motion.js'
 import { OPT, clamp, horizon } from './horizon.js'
 
@@ -7,6 +8,7 @@ export function mount(root) {
   const sky = horizon($('.close__band'), $('.close__limb'))
   root.classList.add('is-drawn')
   copyCommand(root)
+  const turn = rollCommand(root)
 
   // The words wait while the night passes over them: a pale copy above the horizon, the real ones in ink below it.
   const pale = [title, or].map((el) => {
@@ -28,6 +30,7 @@ export function mount(root) {
     const passed = sky.y(0.1, yc) * stage.offsetHeight < goY
     go.toggleAttribute('data-day', passed)
     if (passed) go.dataset.face = 'base'; else delete go.dataset.face             // pale on the night, blue on the day
+    turn.ready(p >= OPT.rise[1])                                                  // the horizon has levelled
   }
   function frame(now) {
     raf = 0
@@ -62,7 +65,7 @@ export function mount(root) {
     sky.size({ still: !live })
     if (live) { measure(); shown = progress(); render(shown) } else {
       for (const t of pale) t.c.style.clipPath = ''
-      go.removeAttribute('data-day'); delete go.dataset.face
+      go.removeAttribute('data-day'); delete go.dataset.face; turn.ready(true)
       sky.draw(0.2)
       if (held) scrollTo({ top: scrollY + root.getBoundingClientRect().top, behavior: 'instant' })   // paused mid-way: keep the words on screen
     }
@@ -87,6 +90,27 @@ export function mount(root) {
   foot.addEventListener('focusin', () => { if (live && !foot.hasAttribute('data-on')) scrollTo({ top: scrollY + root.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' }) })
   motion.subscribe(layout)
   document.fonts.ready.then(layout)
+}
+
+// Any command can wait: the last part rolls to another one and back, once. Copy takes what is on screen, because a hand or
+// the keyboard on this line stops the roll first.
+function rollCommand(root) {
+  const slot = root.querySelector('[data-command]'), first = slot.textContent
+  return baton.join(root, {
+    wait: 2000, ready: false, hover: root.querySelector('.close__cmd'),
+    async play(signal) {
+      let now = first
+      signal.addEventListener('abort', () => { slot.textContent = signal.reason === 'touch' ? now : first })
+      const roll = async (to) => {
+        slot.innerHTML = `<b>${now}</b><b>${to}</b>`; now = to
+        await tween(620, (t) => { for (const line of slot.children) line.style.transform = `translateY(${-100 * travel(t)}%)` }, signal)
+        slot.textContent = to
+      }
+      await roll('python -m pytest -q')
+      await hold(3200, signal)
+      await roll(first)
+    },
+  })
 }
 
 function copyCommand(root) {

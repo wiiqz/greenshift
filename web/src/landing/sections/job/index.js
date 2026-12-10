@@ -1,4 +1,5 @@
 import { chooseWindow, clock, grams, slots } from '../../lib/forecast.js'
+import { printer } from './print.js'
 import { uiMorph } from './ui-morph.js'
 
 // A job given at midnight with a day to wait, planned on the recorded forecast by the same rule as the server.
@@ -12,8 +13,9 @@ const job = {
 
 export function mount(root) {
   root.classList.add('um-on')
+  const print = printer(root)
   return uiMorph({
-    section: root, root: root.querySelector('.um'), steps: [...root.querySelectorAll('.job__steps > li')],
-    states: ['button', 'wait', 'run', 'receipt'].map((type) => ({ type, ...job })),
+    section: root, root: root.querySelector('.um'), steps: [...root.querySelectorAll('.job__steps > li')], onFrame: print.at,
+    states: ['button', 'wait', 'run', 'print'].map((type) => ({ type, ...job })),
   })
 }

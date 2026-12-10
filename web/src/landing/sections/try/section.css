@@ -32,7 +32,7 @@
 /* the answer: its box never changes size, so nothing below it moves */
 .try__answer { margin-top: 26px; }
 .try__tool:not([data-ready]) .try__answer { visibility: hidden; }
-.try__tool[data-moving] .try__answer :is(.hf-ts-strip, .hf-ts-col) { transition: none; animation: none; }   /* under the hand, at once */
+:is([data-moving], [data-playing]) .try__answer :is(.hf-ts-strip, .hf-ts-col) { transition: none; animation: none; }   /* under the hand, at once */
 .try__less { margin-top: 12px; min-height: 2.7em; max-width: 24ch; font-size: clamp(1.25rem, 1.75vw, 1.625rem); line-height: 1.35; text-wrap: balance; }
 .try__less b { font-weight: 700; }
 .try__away { display: none; font-size: min(1em, 20vw); line-height: var(--try-big); }
@@ -46,7 +46,7 @@
 .try__plot { position: relative; height: var(--plot); overflow: hidden; border-top: 1px solid var(--color-slot-late); }
 .try__bars { position: absolute; inset: 0; will-change: transform; }
 .try__bars i { position: absolute; left: 0.5px; top: 0; width: calc(var(--pitch) - max(1px, var(--pitch) * 0.2)); height: 100%; border-top: 2px solid var(--color-slot); border-radius: min(3px, var(--pitch) * 0.2) min(3px, var(--pitch) * 0.2) 0 0; background: var(--color-slot); transition: background-color 200ms, border-color 200ms; }
-.try__tool[data-moving] .try__bars i { transition: none; }   /* the bright hours keep up with the hand */
+:is([data-moving], [data-playing]) .try__bars i { transition: none; }   /* the bright hours keep up with the hand */
 .try__bars [data-state='late'] { background: var(--color-slot-late); }
 .try__bars [data-on] { background: var(--color-on-base); border-color: var(--color-on-base); transition: none; }
 .try__bars [data-state='clean'] { background: var(--color-clean); border-color: var(--color-clean); }

@@ -1,5 +1,5 @@
-.hero { position: relative; isolation: isolate; min-height: max(100svh, 640px); display: grid; grid-template-rows: auto 1fr; background: var(--night); color: var(--color-ground); overflow: clip; }
-.hero__light { position: absolute; inset: 0; z-index: -1; }
+.hero { position: relative; isolation: isolate; min-height: max(100svh, 640px); display: grid; grid-template-rows: auto 1fr; color: var(--color-ground); }
+.hero__light { position: absolute; inset: 0; color: var(--color-ground); }
 .hero__canvas { width: 100%; height: 100%; display: block; }
 
 .hero__title { padding: clamp(84px, 11svh, 124px) var(--pad) 0; margin-left: -0.045em; font-size: min(var(--h-hero), 25svh); font-weight: 600; line-height: 0.9; letter-spacing: -0.05em; pointer-events: none; }
@@ -16,7 +16,8 @@
 .so__copy { position: absolute; left: 0; top: 0; }
 .so__bar, .so__fill { position: absolute; display: block; }
 .so__bar { background: currentColor; }
-.so__fill { background: var(--color-clean); }
+.so__fill { background-color: var(--color-clean); overflow: hidden; }
+.so__sky { position: absolute; inset: 0; opacity: 0; }
 
 .hero__axis { position: absolute; inset: auto 0 18px; display: grid; grid-template-columns: repeat(4, 1fr); font-size: var(--t-small); }
 .hero__axis span { padding-left: 10px; }
@@ -28,6 +29,10 @@
 .hero__read[data-on] { opacity: 1; }
 
 .hero__job { position: absolute; left: 0; top: 0; padding: 0.5em 0.9em; border-radius: 8px; background: var(--color-ink); color: var(--color-ground); font: 500 var(--t-small) / 1.2 var(--font-mono); white-space: nowrap; pointer-events: none; }
+
+/* the time under way: it walks with the first job */
+.hero__clock { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 6px; background: var(--night); color: var(--color-ground); font-size: var(--t-small); line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.hero__clock[data-on] { opacity: 1; }
 
 @media (max-width: 767px) {
   .hero__title { font-size: min(21vw, 13.5svh); padding-top: 84px; }
