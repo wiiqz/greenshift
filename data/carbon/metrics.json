@@ -164,6 +164,42 @@
         "percent_saved_with_perfect_foresight": 26.7,
         "percent_of_jobs_made_dirtier": 6.6
       }
+    },
+    "backtest_with_move_margin": {
+      "move_margin_gco2_kwh": 12.0,
+      "chosen_on": "Jan-May 2026 walk-forward (before the test window)",
+      "4h": {
+        "jobs": 4588,
+        "run_now_gco2_kwh": 330.6,
+        "scheduled_gco2_kwh": 311.8,
+        "percent_saved": 5.7,
+        "percent_saved_with_perfect_foresight": 6.7,
+        "percent_of_jobs_made_dirtier": 4.0
+      },
+      "8h": {
+        "jobs": 4584,
+        "run_now_gco2_kwh": 330.4,
+        "scheduled_gco2_kwh": 291.2,
+        "percent_saved": 11.9,
+        "percent_saved_with_perfect_foresight": 13.3,
+        "percent_of_jobs_made_dirtier": 4.4
+      },
+      "12h": {
+        "jobs": 4580,
+        "run_now_gco2_kwh": 330.4,
+        "scheduled_gco2_kwh": 273.1,
+        "percent_saved": 17.3,
+        "percent_saved_with_perfect_foresight": 18.8,
+        "percent_of_jobs_made_dirtier": 2.9
+      },
+      "24h": {
+        "jobs": 4568,
+        "run_now_gco2_kwh": 330.2,
+        "scheduled_gco2_kwh": 249.2,
+        "percent_saved": 24.5,
+        "percent_saved_with_perfect_foresight": 26.7,
+        "percent_of_jobs_made_dirtier": 3.6
+      }
     }
   }
 }

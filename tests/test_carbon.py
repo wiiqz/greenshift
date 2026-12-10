@@ -101,3 +101,22 @@ def test_job_is_scheduled_in_the_window_the_forecast_shows(replay, tmp_path, mon
     job = scheduler.schedule_job("echo hi", live._iso(NOW + timedelta(hours=24)), *HOUSTON, now=NOW)
     assert job["scheduled_start_iso"] == window["start"]
     assert job["scheduled_gco2_kwh"] == window["avg_gco2_kwh"]
+
+
+def test_a_small_forecast_gain_does_not_move_the_job():
+    # 8 g/kWh cleaner later is inside forecast error: run now. 40 g/kWh cleaner: wait.
+    small = live.choose_window(slots([300] * 8 + [292] * 8), deadline_hours=4)
+    assert small.start == NOW.replace(minute=0) and small.percent_cleaner == 0
+    big = live.choose_window(slots([300] * 8 + [260] * 8), deadline_hours=4)
+    assert big.scheduled_gco2_kwh == 260
+
+
+def test_backtest_margin_keeps_jobs_in_place_when_the_gain_is_small():
+    import pandas as pd
+    index = pd.date_range("2026-06-01", periods=3, freq="h", tz="UTC")
+    actual = pd.Series([300.0, 400.0, 200.0], index)
+    forecast = pd.Series([300.0, 295.0, 250.0], index)
+    moved = backtest(actual, forecast, hours=2)                 # chases a 5 g/kWh "gain"
+    kept = backtest(actual, forecast, hours=2, margin=12.0)
+    assert moved["percent_of_jobs_made_dirtier"] == 50.0
+    assert kept["percent_of_jobs_made_dirtier"] == 0.0

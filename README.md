@@ -14,6 +14,10 @@ The same job causes more or less CO2e depending on when it runs. Over the past y
 
 Reproduce it with `python -m wattwindow.carbon.evaluate`.
 
+WattWindow only delays a job when the forecast says the later hour is at least 12 g CO2e/kWh cleaner. Smaller differences are mostly forecast error. On the same months, this kept the cut the same and more than halved the jobs that ended up dirtier than starting right away: 13.3% to 4.0% with a 4-hour deadline, and 6.6% to 3.6% with 24 hours. We chose the 12 on January to May 2026, before the test months.
+
+The model keeps learning. Every day the API downloads the newest grid hours from EIA and the Open-Meteo forecasts made for them, then retrains (`wattwindow refresh` does it by hand). Once EIA publishes the hours a job ran in, its receipt is checked against what the grid really burned.
+
 ## Run it
 You need Python 3.11 or newer and Node 22.12 or newer. No API keys.
 
@@ -66,7 +70,7 @@ Each finished job prints an Impact Receipt with the grid intensity now and in th
 - Texas only. We tried California, but the model did worse there than assuming today repeats yesterday.
 - We use the grid's average carbon intensity. The true effect of moving one job depends on which power plant responds to it.
 - Most of the cut comes from being willing to wait. A fixed timetable that always picks the usually cleanest hour gets 22.9% with a 24-hour deadline.
-- 7.8% of jobs with a 24-hour deadline ended up in a dirtier hour than if they had started right away.
+- 3.6% of jobs with a 24-hour deadline still ended up in a dirtier hour than if they had started right away.
 - Energy per job is estimated from processor load. If the computer has an NVIDIA power sensor, its reading for the graphics card is added.
 - Demo mode runs a job immediately, so its saving is projected.
 

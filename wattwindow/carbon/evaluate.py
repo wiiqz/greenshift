@@ -15,7 +15,7 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score
 
 from .dataset import OUT
-from .model import EXTRA, TARGET, features, fit, load, predict
+from .model import EXTRA, MOVE_MARGIN, TARGET, features, fit, load, predict
 from .regions import ERCOT, Region
 
 TRAIN_END = pd.Timestamp("2026-06-01", tz="UTC")
@@ -25,15 +25,19 @@ TEST_END = pd.Timestamp("2026-12-09 06:00", tz="UTC")
 DEADLINES = (4, 8, 12, 24)
 
 
-def backtest(actual: pd.Series, score: pd.Series, hours: int) -> dict[str, float]:
-    """Start each job in the hour with the lowest `score` among the next `hours` hours."""
+def backtest(actual: pd.Series, score: pd.Series, hours: int, margin: float = 0.0) -> dict[str, float]:
+    """Start each job in the hour with the lowest `score` among the next `hours` hours, unless
+    that is less than `margin` below the score for running now (then it runs now)."""
     a, s = actual.asfreq("h"), score.asfreq("h")
     future_a = np.column_stack([a.shift(-h) for h in range(hours)])
     future_s = np.column_stack([s.shift(-h) for h in range(hours)])
     ok = ~(np.isnan(future_a).any(axis=1) | np.isnan(future_s).any(axis=1))
     future_a, future_s = future_a[ok], future_s[ok]
     now = future_a[:, 0]
-    chosen = future_a[np.arange(len(now)), future_s.argmin(axis=1)]
+    pick = future_s.argmin(axis=1)
+    if margin:
+        pick = np.where(future_s[:, 0] - future_s.min(axis=1) >= margin, pick, 0)
+    chosen = future_a[np.arange(len(now)), pick]
     best = future_a.min(axis=1)
     return {
         "jobs": int(len(now)),
@@ -110,6 +114,13 @@ def _walk_forward_scores(data: pd.DataFrame, actual: pd.Series, region: Region) 
         "r2": round(r2_score(actual, predicted), 3),
         "bias": round(float((predicted - actual).mean()), 1),
         "backtest": {f"{h}h": backtest(actual, predicted, h) for h in DEADLINES},
+        # What the live scheduler does: same model, but it only delays a job when the forecast
+        # promises at least MOVE_MARGIN g/kWh less than running now.
+        "backtest_with_move_margin": {
+            "move_margin_gco2_kwh": MOVE_MARGIN,
+            "chosen_on": "Jan-May 2026 walk-forward (before the test window)",
+            **{f"{h}h": backtest(actual, predicted, h, MOVE_MARGIN) for h in DEADLINES},
+        },
     }
 
 

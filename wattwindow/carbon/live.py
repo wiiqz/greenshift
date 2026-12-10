@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .dataset import OUT, VARS
-from .model import EXTRA, TARGET, has_extra, load, predict, trained
+from .model import EXTRA, MOVE_MARGIN, TARGET, has_extra, load, predict, trained
 from .regions import Region, region_for
 
 log = logging.getLogger(__name__)
@@ -222,12 +222,16 @@ def _slots(lat: float, lon: float, now: datetime | None = None) -> tuple[list[di
 
 
 def choose_window(slots: list[dict], deadline_hours: float, duration_minutes: int = 60) -> Plan:
-    """The cleanest run of slots that still finishes by the deadline; ties go to the earliest."""
+    """The cleanest run of slots that still finishes by the deadline; ties go to the earliest.
+    The job stays at "now" unless that run is at least MOVE_MARGIN g/kWh cleaner: smaller
+    forecast differences are mostly forecast error (see model.MOVE_MARGIN)."""
     need = max(1, -(-duration_minutes // 15))
     values = np.array([s["predicted_gco2_kwh"] for s in slots])
     averages = np.convolve(values, np.ones(need) / need, mode="valid")
     last_start = int(min(deadline_hours * 4 - need, len(averages) - 1))
     i = int(np.argmin(averages[: max(0, last_start) + 1]))
+    if averages[0] - averages[i] < MOVE_MARGIN:
+        i = 0
     start = datetime.fromisoformat(slots[i]["timestamp"].replace("Z", "+00:00"))
     now, then = float(averages[0]), float(averages[i])
     return Plan(start, start + SLOT * need, round(then, 1), round(now, 1), round((1 - then / now) * 100, 1))
