@@ -21,7 +21,7 @@
 //   grain   (default 0) visible texture. Off unless the subject is film, print or scanned paper; then 0.02-0.05.
 //   grainMotion (default false) re-seeds the grain every frame. Almost never: only to imitate moving film footage, never on UI.
 // Motion: `motion` scales time (0 = still). Pauses off screen; one still frame under prefers-reduced-motion; pause()/play() for the
-// page's motion control (tells-scan 23.1, WCAG 2.2.2). The field moves through a fixed ramp; the palette never cycles on its own,
+// page's motion control (WCAG 2.2.2). The field moves through a fixed ramp; the palette never cycles on its own,
 // except metal and trail, whose cycling IS the material (keep it slow).
 // One context: by default every GradientMap on the page shares one WebGL2 context and copies its frame into its own 2D canvas
 // (phones cap and drop contexts). `shared: false` gives a field its own context.
