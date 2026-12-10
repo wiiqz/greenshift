@@ -117,11 +117,11 @@ export function mount(root) {
     after(1480, head.open)
     after(1750, () => tween(480, (k) => { fallen = 1 - (1 - k) ** 2; size() }, () => after(300, head.drain)))
     after(3200, () => { delete time.dataset.on })
-    const enter = (m) => () => {
-      if (lead || asleep || motion.paused || document.hidden) return void after(2500, enter(m))
-      tween(350, (k) => { m.in = k; size() }, () => after(500, () => tween(1250, (k) => { m.p = ease(k); size() })))
+    const enter = (m, i) => () => {
+      if (lead || asleep || motion.paused || document.hidden) return void after(2500, enter(m, i))
+      tween(350, (k) => { m.in = k; size() }, () => after(500, () => tween(1250, (k) => { m.p = ease(k); size() }, () => { if (more[i + 1]) after(2400, enter(more[i + 1], i + 1)) })))
     }
-    more.forEach((m, i) => after(6000 + i * 4500, enter(m)))
+    if (more.length) after(6000, enter(more[0], 0))
   }
   let asleep = false
   const run = () => { if (!gm.failed) (motion.paused || asleep ? gm.pause() : gm.play()); light.style.visibility = asleep ? 'hidden' : '' }

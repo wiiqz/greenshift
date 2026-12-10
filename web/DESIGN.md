@@ -33,7 +33,7 @@ Outside the queue: the hero's two later jobs; the receipt, which prints when its
 
 ## Element plan
 Intensity: Required plan (a dashboard's marketing page), above its 4 to 8 because William asked for at least 10
-Moments: home: frame-scrubber (the shot), card-motion
+Moments: home: frame-scrubber, card-motion
 
 | Element | Page / section | Template | Why it is earned here | Phone · reduced motion |
 |---|---|---|---|---|
@@ -41,13 +41,13 @@ Moments: home: frame-scrubber (the shot), card-motion
 | I7-C2 | home / hero | templates/replicas/I7-C2 | the o of "window" is the window | three lines, o opens to the margin · open from the start |
 | I4-C10 | home / hero and close | templates/hover-kit | the button turns to say what happens next: set a deadline | first tap follows the link · faces swap |
 | MO-06 | home / nav | templates/replicas/MO | the bar takes the tone of the hour it is over, night or day | menu sheet · instant |
-| frame-scrubber | home / shot | templates/frame-scrubber | the window's light falls on a year of real hours | ends on the lit year · three stills |
+| frame-scrubber | home / shot | templates/frame-scrubber | the window's light falls on a year of real hours (kind: 3D) | ends on the lit year · three stills |
 | I7-B9 | home / shot | templates/replicas/I7-B9 | a job's footprint fills in as the camera moves | on the dark floor · all ink |
 | I3-23 | home / year | templates/record-mosaic | a year of hours, one cell each; the noon sun draws a yellow line | turned: hours across, days down · drawn at once |
 | time-scrubber | home / try | templates/handfeel/elements/time-scrubber | the clock you turn to the moment you press run | ruler centred, strip below · no coast |
 | ui-morph | home / job | templates/ui-morph | one job is one shape: button, wait, run, and the front of a rendered printer that prints the receipt | stage sticks on top · a strip of stills |
-| card-motion | home / results | templates/card-motion | 36 real replayed jobs sort themselves by what waiting saved them | smaller stage · the 24 hour arrangement |
-| arrow-list | home / results | templates/arrow-list | the four deadlines, as words you can press | a four-way switch · same |
+| card-motion | home / results | templates/card-motion | 36 real replayed jobs sort themselves by what waiting saved them (kind: cards) | smaller stage · the 24 hour arrangement |
+| arrow-list | home / results | templates/arrow-list | the four deadlines, as words you can press (kind: list) | a four-way switch · same |
 | wake-slider | home / lab | templates/handfeel/elements/wake-slider | a lab's machines as a row of meter bars | fewer bars · value only, no wake |
 | E61 | home / questions | templates/reading/questions.html | straight answers about the grid, limits included | accordion · no slide |
 | I6-A2 | home / close | templates/replicas/I6-A2 | the Gulf sky: night levels out and the window opens | steeper curve · last frame |

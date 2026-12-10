@@ -36,6 +36,9 @@ class Film extends FrameScrubber {
   }
   wanted(i) { return Math.abs(i - Math.round(this.cur)) <= this.win }
   show(img, x, y, w, h) {                                                                                // edges run on past the frame
+    const key = [x, y, w, h].map(Math.round).join() + `,${this.canvas.width},${this.canvas.height}`
+    if (img === this.last && key === this.at) return
+    this.last = img; this.at = key
     const { ctx, canvas: { width: W, height: H } } = this, iw = img.width, ih = img.height, r = x + w, b = y + h
     if (y > 0) ctx.drawImage(img, 0, 0, iw, 1, x, 0, w, y + 1)
     if (b < H) ctx.drawImage(img, 0, ih - 1, iw, 1, x, b - 1, w, H - b + 1)
@@ -78,7 +81,7 @@ export function mount(root) {
     const shown = ready ? smooth(0.8, 1, lead) : 0, end = phone.matches ? smooth(PHONE_END - 0.07, PHONE_END, p) : Number(p > 0.9)
     canvas.style.opacity = shown
     root.style.setProperty('--dawn', end)
-    stage.sleep(shown === 1)
+    stage.sleep(shown === 1 || end === 1)
     const [in0, out0] = phone.matches ? [0.2, 0.36] : [0.17, 0.5]                                            // a phone's words stand on the dark floor
     text.style.opacity = smooth(in0, in0 + 0.06, p) * (1 - smooth(out0, out0 + (phone.matches ? 0.03 : 0.06), p)); ink(clamp((p - in0 - 0.03) / (phone.matches ? 0.1 : 0.2)))
     const tone = (phone.matches ? end > 0.5 : p > 0.72) ? 'light' : 'dark'
@@ -89,12 +92,15 @@ export function mount(root) {
 
   const read = () => {
     const vh = root.querySelector('.shot__stage').offsetHeight, y = -root.getBoundingClientRect().top, run = root.offsetHeight - vh - LEAD * vh - 0.08 * vh
-    lead = clamp(y / (LEAD * vh)); stage.lead(smooth(0, 0.8, lead))
+    lead = clamp(y / (LEAD * vh)); stage.lead(root.classList.contains('shot--none') ? 0 : smooth(0, 0.8, lead))
     const s = clamp((y - LEAD * vh) / run), end = phone.matches ? PHONE_END : 1
     let p = pace(s, phone.matches ? PHONE_PACE : PACE) * end
     if (motion.paused) p = phone.matches ? (s < 0.2 ? 0 : s < 0.9 ? 0.336 : end) : s < 0.2 ? 0 : s < 0.62 ? 0.4 : s < 0.9 ? 0.62 : 1     // stills, no travel
     film.set(p * ((film.count ?? 120) - 1))
   }
-  addEventListener('scroll', read, { passive: true }); addEventListener('resize', read); film.ready.then((r) => { if (!r.ok) { chart.near(true); chart.land(true) } read() })
+  addEventListener('scroll', read, { passive: true }); addEventListener('resize', read); film.ready.catch(() => ({})).then((r) => {
+    if (!r.ok || !film.blobs.some(Boolean)) { root.classList.add('shot--none'); film.paint = null; stage.lead(0); stage.sleep(false); root.dataset.tone = 'dark'; chart.near(true); chart.land(true) }   // no film: the hero, then the chart
+    read()
+  })
   motion.subscribe(read); read()
 }
