@@ -1,0 +1,9 @@
+.env
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+wattwindow.db
+wattwindow.db-wal
+wattwindow.db-shm
+models/*.joblib

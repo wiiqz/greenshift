@@ -1,0 +1,137 @@
+"""FastAPI server (port 8000) consumed by the React dashboard in ``web/``.
+
+Run: ``uvicorn wattwindow.api.server:app --host 127.0.0.1 --port 8000``
+
+Security note: ``POST /api/jobs`` executes shell commands by design. CORS is therefore limited
+to the local dashboard origins by default (override with ``WATTWINDOW_CORS_ORIGINS``), and the
+server should be bound to 127.0.0.1 unless you trust everyone on the network.
+"""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from .. import __version__, config, db, ml_forecaster, scheduler
+from ..meteomatics import iso_z, utc_now
+
+
+class JobCreate(BaseModel):
+    command: str = Field(..., min_length=1, max_length=2000)
+    deadline_hours: float = Field(8.0, ge=0.0, le=168.0)
+    fast_forward: bool = True
+    lat: float = Field(config.DEFAULT_LAT, ge=-90.0, le=90.0)
+    lon: float = Field(config.DEFAULT_LON, ge=-180.0, le=180.0)
+
+
+class Job(BaseModel):
+    id: str
+    command: str
+    deadline_iso: str
+    scheduled_start_iso: str
+    status: str
+    lat: float
+    lon: float
+    baseline_gco2_kwh: float
+    scheduled_gco2_kwh: float
+    actual_wh: float
+    baseline_gco2_total: float
+    actual_gco2_total: float
+    saved_gco2_total: float
+    percent_reduction: float
+    created_at: str
+    completed_at: str | None = None
+    stdout_tail: str
+
+
+class ImpactSummary(BaseModel):
+    total_jobs: int
+    completed_jobs: int
+    total_wh: float
+    baseline_gco2_total: float
+    actual_gco2_total: float
+    saved_gco2_total: float
+    avg_percent_reduction: float
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.init_db()
+    ml_forecaster.ensure_model()
+    worker = scheduler.JobWorker()
+    worker.start()
+    app.state.worker = worker
+    try:
+        yield
+    finally:
+        worker.stop()
+
+
+app = FastAPI(title="WattWindow API", version=__version__, lifespan=lifespan)
+_origins = config.get_cors_origins()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def _job_out(job: dict[str, Any]) -> dict[str, Any]:
+    return {k: job.get(k) for k in Job.model_fields}
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    worker = getattr(app.state, "worker", None)
+    return {
+        "status": "ok",
+        "version": __version__,
+        "worker_alive": bool(worker and worker.alive),
+        "db_path": str(config.get_db_path().name),
+        "model": ml_forecaster.get_metrics(),
+        "meteomatics_configured": config.get_meteomatics_credentials() is not None,
+    }
+
+
+@app.get("/api/forecast")
+def get_forecast(
+    lat: float = Query(config.DEFAULT_LAT, ge=-90.0, le=90.0),
+    lon: float = Query(config.DEFAULT_LON, ge=-180.0, le=180.0),
+) -> dict[str, Any]:
+    return scheduler.build_forecast(lat, lon)
+
+
+@app.get("/api/jobs", response_model=list[Job])
+def list_jobs() -> list[dict[str, Any]]:
+    return [_job_out(j) for j in db.list_jobs()]
+
+
+@app.get("/api/jobs/{job_id}", response_model=Job)
+def get_job(job_id: str) -> dict[str, Any]:
+    job = db.get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="job not found")
+    return _job_out(job)
+
+
+@app.post("/api/jobs", response_model=Job)
+def create_job(body: JobCreate) -> dict[str, Any]:
+    deadline_iso = iso_z(utc_now() + timedelta(hours=body.deadline_hours))
+    try:
+        job = scheduler.schedule_and_maybe_run(
+            body.command, deadline_iso, lat=body.lat, lon=body.lon, fast_forward=body.fast_forward
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _job_out(job)
+
+
+@app.get("/api/impact-summary", response_model=ImpactSummary)
+def impact_summary() -> dict[str, Any]:
+    return db.impact_summary()

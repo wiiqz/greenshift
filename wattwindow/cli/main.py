@@ -1,0 +1,372 @@
+"""WattWindow command-line interface (Typer + Rich).
+
+    wattwindow train-model
+    wattwindow forecast
+    wattwindow run --by 08:00 [--fast-forward] <command...>
+    wattwindow queue
+    wattwindow report [--output report.md]
+    wattwindow serve
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import List, Optional
+
+import typer
+from rich import box
+from rich.console import Console, Group
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from .. import __version__, config, db, ml_forecaster, scheduler
+from ..meteomatics import DATA_SOURCE_LIVE, iso_z, parse_iso, utc_now
+
+for _stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+app = typer.Typer(
+    help="WattWindow: run delay-tolerant compute in the cleanest grid window and get a measured Impact Receipt.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+console = Console()
+
+CO2 = "gCO₂e"
+
+
+# --------------------------------------------------------------------------------------------
+# Helpers
+# --------------------------------------------------------------------------------------------
+def parse_deadline(by: Optional[str], hours: Optional[float], now: datetime | None = None) -> datetime:
+    """``--by HH:MM`` (next local occurrence) or ISO timestamp, else ``--hours`` (default 8)."""
+    now = now or utc_now()
+    if by:
+        text = by.strip()
+        try:
+            hh, mm = text.split(":")
+            if len(text) <= 5:
+                local_now = now.astimezone()
+                target = local_now.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0)
+                if target <= local_now:
+                    target += timedelta(days=1)
+                return target.astimezone(timezone.utc)
+        except ValueError:
+            pass
+        try:
+            dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise typer.BadParameter(f"--by must be HH:MM or an ISO timestamp, got {by!r}") from exc
+        if dt.tzinfo is None:
+            dt = dt.astimezone()  # naive -> local time
+        return dt.astimezone(timezone.utc)
+    return now + timedelta(hours=hours if hours is not None else 8.0)
+
+
+def join_command(parts: List[str]) -> str:
+    if len(parts) == 1:
+        return parts[0]
+    if os.name == "nt":
+        return subprocess.list2cmdline(parts)
+    import shlex
+
+    return shlex.join(parts)
+
+
+def fmt_local(iso: str | None) -> str:
+    if not iso:
+        return "-"
+    return parse_iso(iso).astimezone().strftime("%a %H:%M")
+
+
+def source_label(data_source: str | None) -> Text:
+    if data_source == DATA_SOURCE_LIVE:
+        return Text("LIVE METEOMATICS", style="bold green")
+    return Text("CACHED ERCOT PROFILE", style="bold yellow")
+
+
+def receipt_panel(job: dict, data_source: str | None, fast_forward: bool) -> Panel:
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="dim", justify="right")
+    grid.add_column()
+    status_style = "bold green" if job["status"] == "COMPLETED" else "bold red"
+    tel = job.get("telemetry") or {}
+    grid.add_row("Job", f"{job['id'][:12]}  [{status_style}]{job['status']}[/]")
+    grid.add_row("Command", Text(job["command"]))
+    grid.add_row("Location", f"{job['lat']:.2f}, {job['lon']:.2f}")
+    grid.add_row("Data Source", source_label(data_source))
+    grid.add_row("Deadline", fmt_local(job["deadline_iso"]))
+    grid.add_row("Clean Window", f"{fmt_local(job['scheduled_start_iso'])} local "
+                                 f"({job['scheduled_start_iso']})")
+    grid.add_row("", "")
+    grid.add_row("Immediate Intensity", f"[red]{job['baseline_gco2_kwh']:.1f}[/] {CO2}/kWh")
+    grid.add_row("Clean Window Intensity", f"[green]{job['scheduled_gco2_kwh']:.1f}[/] {CO2}/kWh")
+    grid.add_row("", "")
+    energy = f"{job['actual_wh']:.4f} Wh"
+    if tel:
+        energy += f"  (avg {tel.get('avg_watts', 0):.1f} W over {tel.get('duration_sec', 0):.1f} s, " \
+                  f"{tel.get('power_source', '')})"
+    grid.add_row("Measured Energy", energy)
+    grid.add_row("Immediate Run", f"{job['baseline_gco2_total']:.4f} {CO2}")
+    grid.add_row("Optimized Run", f"{job['actual_gco2_total']:.4f} {CO2}")
+    grid.add_row("Net Avoided", f"[bold green]{job['saved_gco2_total']:.4f} {CO2}[/]")
+    grid.add_row("Reduction", f"[bold green]{job['percent_reduction']:.2f} %[/]")
+    parts: list = [grid]
+    if fast_forward:
+        parts.append(Text("\nFast-forward demo: the job ran now; its emissions are accounted at the "
+                          "chosen clean window's forecast intensity.", style="dim italic"))
+    return Panel(Group(*parts), title="[bold]WattWindow Impact Receipt[/]", border_style="green",
+                 box=box.DOUBLE, expand=False)
+
+
+# --------------------------------------------------------------------------------------------
+# Commands
+# --------------------------------------------------------------------------------------------
+@app.command("train-model")
+def train_model() -> None:
+    """Train the weather-to-carbon model with a chronological 80/20 split and save it."""
+    with console.status("Training HistGradientBoostingRegressor on 180 days of hourly ERCOT data..."):
+        metrics = ml_forecaster.train_and_save()
+    table = Table(title="Carbon Forecaster: chronological holdout", box=box.SIMPLE_HEAVY)
+    table.add_column("Metric")
+    table.add_column("Value", justify="right")
+    table.add_row("MAE", f"{metrics['mae']:.2f} {CO2}/kWh")
+    table.add_row("R²", f"{metrics['r2']:.4f}")
+    table.add_row("Naive (same hour yesterday) MAE", f"{metrics['naive_same_hour_yesterday_mae']:.2f}")
+    table.add_row("Train rows", str(metrics["train_rows"]))
+    table.add_row("Test rows", str(metrics["test_rows"]))
+    table.add_row("Train period", f"{metrics['train_start'][:10]} -> {metrics['train_end'][:10]}")
+    table.add_row("Test period", f"{metrics['test_start'][:10]} -> {metrics['test_end'][:10]}")
+    console.print(table)
+    console.print(f"Saved to [bold]{config.get_model_dir()}[/]")
+
+
+@app.command()
+def forecast(
+    lat: float = typer.Option(config.DEFAULT_LAT, help="Latitude"),
+    lon: float = typer.Option(config.DEFAULT_LON, help="Longitude"),
+    every: int = typer.Option(4, help="Show every Nth 15-minute slot"),
+) -> None:
+    """Show the 24-hour carbon-intensity forecast and the cleanest window."""
+    with console.status("Fetching weather and predicting grid intensity..."):
+        fc = scheduler.build_forecast(lat, lon)
+    meta, opt = fc["meta"], fc["optimal_window"]
+    table = Table(title=f"24 h forecast for {lat:.2f}, {lon:.2f}", box=box.SIMPLE)
+    for col in ("Local time", "Solar W/m²", "Wind m/s", "Temp °C", f"{CO2}/kWh", "Score"):
+        table.add_column(col, justify="right")
+    for slot in fc["slots"][:: max(1, every)]:
+        g = slot["predicted_gco2_kwh"]
+        style = "green" if g < 250 else "yellow" if g < 380 else "red"
+        table.add_row(fmt_local(slot["timestamp"]), f"{slot['global_rad_w']:.0f}",
+                      f"{slot['wind_speed_100m_ms']:.1f}", f"{slot['temp_2m_c']:.1f}",
+                      f"[{style}]{g:.1f}[/]", f"{slot['renewable_score']:.0f}")
+    console.print(table)
+    console.print(Text.assemble("Data source: ", source_label(meta["data_source"])))
+    if meta.get("fallback_reason"):
+        console.print(f"[dim]({meta['fallback_reason']})[/]")
+    console.print(f"Cleanest window: [bold green]{fmt_local(opt['start'])}[/] at {opt['avg_gco2_kwh']:.1f} "
+                  f"{CO2}/kWh vs {opt['immediate_gco2_kwh']:.1f} now ([bold]{opt['percent_cleaner']:.1f}% cleaner[/])")
+
+
+@app.command(context_settings={"allow_extra_args": True, "ignore_unknown_options": True,
+                               "allow_interspersed_args": False})
+def run(
+    command: List[str] = typer.Argument(..., help="The command to run, e.g. python train.py"),
+    by: Optional[str] = typer.Option(None, "--by", help="Deadline: HH:MM (next occurrence, local) or ISO timestamp"),
+    hours: Optional[float] = typer.Option(None, "--hours", help="Deadline as hours from now (default 8)"),
+    lat: float = typer.Option(config.DEFAULT_LAT, "--lat"),
+    lon: float = typer.Option(config.DEFAULT_LON, "--lon"),
+    fast_forward: bool = typer.Option(False, "--fast-forward", help="Demo: simulate the wait and run now"),
+    urgent: bool = typer.Option(False, "--urgent", help="Latency-critical: run immediately, no deferral"),
+) -> None:
+    """Schedule COMMAND into the lowest-carbon window before the deadline and run it."""
+    cmd = join_command(command)
+    deadline = utc_now() if urgent else parse_deadline(by, hours)
+    with console.status("Forecasting the next 24 h of grid carbon intensity..."):
+        job = scheduler.schedule_job(cmd, iso_z(deadline), lat, lon)
+    data_source = job.get("data_source")
+    start = parse_iso(job["scheduled_start_iso"])
+    console.print(
+        f"Planned [bold]{job['id'][:12]}[/]: clean window [bold green]{fmt_local(job['scheduled_start_iso'])}[/] "
+        f"({job['scheduled_gco2_kwh']:.1f} vs {job['baseline_gco2_kwh']:.1f} {CO2}/kWh now), "
+        f"deadline {fmt_local(job['deadline_iso'])}. Source: ",
+        source_label(data_source),
+    )
+
+    lines: list[str] = []
+
+    def echo(line: str) -> None:
+        lines.append(line)
+        console.print(f"[dim]  │ {line}[/]", highlight=False)
+
+    if fast_forward:
+        with console.status(f"Fast-forwarding to the {fmt_local(job['scheduled_start_iso'])} clean window..."):
+            final = scheduler.execute_job(job["id"], simulated_wait_sec=scheduler.FAST_FORWARD_WAIT_SEC,
+                                          on_line=echo)
+    else:
+        wait = (start - utc_now()).total_seconds()
+        if wait > 0:
+            try:
+                with console.status("") as status:
+                    while (remaining := (start - utc_now()).total_seconds()) > 0:
+                        h, rem = divmod(int(remaining), 3600)
+                        status.update(f"Waiting for the clean window at {fmt_local(job['scheduled_start_iso'])} "
+                                      f"({h}h {rem // 60:02d}m {rem % 60:02d}s). Ctrl+C leaves it queued.")
+                        time.sleep(min(1.0, remaining))
+            except KeyboardInterrupt:
+                console.print("[yellow]Left queued.[/] A running `wattwindow serve` worker will execute it on time.")
+                raise typer.Exit(0)
+        console.print("[green]Clean window reached; running.[/]")
+        final = scheduler.execute_job(job["id"], on_line=echo)
+
+    if final is None or final["status"] not in ("COMPLETED", "FAILED"):
+        console.print("[yellow]Another WattWindow process claimed this job; see `wattwindow queue`.[/]")
+        raise typer.Exit(0)
+    console.print(receipt_panel(final, data_source, fast_forward))
+    if final["status"] == "FAILED":
+        raise typer.Exit(1)
+
+
+@app.command()
+def queue(limit: int = typer.Option(50, help="Maximum rows")) -> None:
+    """List jobs stored in SQLite."""
+    jobs = db.list_jobs(limit=limit)
+    if not jobs:
+        console.print("No jobs yet. Try: [bold]wattwindow run --by 08:00 --fast-forward python examples/sample_workload.py[/]")
+        return
+    table = Table(title="WattWindow jobs", box=box.SIMPLE_HEAVY)
+    for col, just in (("ID", "left"), ("Status", "left"), ("Command", "left"), ("Window", "right"),
+                      ("Deadline", "right"), ("Now g/kWh", "right"), ("Window g/kWh", "right"),
+                      ("Wh", "right"), (f"Saved {CO2}", "right"), ("Cut %", "right")):
+        table.add_column(col, justify=just)  # type: ignore[arg-type]
+    colors = {"COMPLETED": "green", "FAILED": "red", "RUNNING": "cyan", "QUEUED": "yellow"}
+    for j in jobs:
+        cmd = j["command"] if len(j["command"]) <= 40 else j["command"][:37] + "..."
+        table.add_row(j["id"][:8], f"[{colors.get(j['status'], 'white')}]{j['status']}[/]", Text(cmd),
+                      fmt_local(j["scheduled_start_iso"]), fmt_local(j["deadline_iso"]),
+                      f"{j['baseline_gco2_kwh']:.1f}", f"{j['scheduled_gco2_kwh']:.1f}",
+                      f"{j['actual_wh']:.3f}", f"{j['saved_gco2_total']:.4f}", f"{j['percent_reduction']:.1f}")
+    console.print(table)
+    s = db.impact_summary()
+    console.print(f"Completed {s['completed_jobs']}/{s['total_jobs']} | {s['total_wh']:.3f} Wh | "
+                  f"avoided [bold green]{s['saved_gco2_total']:.4f} {CO2}[/] | avg cut {s['avg_percent_reduction']:.1f}%")
+
+
+def build_report_markdown() -> str:
+    s = db.impact_summary()
+    m = ml_forecaster.get_metrics()
+    completed = [j for j in db.list_jobs(status="COMPLETED")]
+    machine_watts = config.IDLE_BASE_WATTS + config.CPU_TDP_WATTS
+    weekly_kwh = config.CAMPUS_MACHINES * config.CAMPUS_HOURS_PER_WEEK * machine_watts / 1000.0
+    if completed:
+        deltas = [j["baseline_gco2_kwh"] - j["scheduled_gco2_kwh"] for j in completed]
+        delta_g_per_kwh = sum(deltas) / len(deltas)
+        delta_source = f"mean intensity gap across {len(completed)} completed WattWindow jobs"
+    else:
+        fc = scheduler.build_forecast(config.DEFAULT_LAT, config.DEFAULT_LON)
+        delta_g_per_kwh = fc["optimal_window"]["immediate_gco2_kwh"] - fc["optimal_window"]["avg_gco2_kwh"]
+        delta_source = "current 24 h forecast (no completed jobs yet)"
+    weekly_kg = weekly_kwh * delta_g_per_kwh / 1000.0
+    yearly_t = weekly_kg * 52 / 1000.0
+
+    rows = "\n".join(
+        f"| `{j['id'][:8]}` | `{j['command'][:48]}` | {j['baseline_gco2_kwh']:.1f} | {j['scheduled_gco2_kwh']:.1f} "
+        f"| {j['actual_wh']:.4f} | {j['saved_gco2_total']:.4f} | {j['percent_reduction']:.1f}% |"
+        for j in completed[:10]
+    ) or "| - | - | - | - | - | - | - |"
+
+    return f"""# WattWindow: Impact Report
+
+_Generated {iso_z(utc_now())} by `wattwindow report` (v{__version__}). Every number below is read from the local SQLite job ledger and the saved model metrics._
+
+## Problem
+Delay-tolerant compute (ML training, rendering, CI suites, backups) runs the moment it is submitted, often during the ERCOT evening peak (5-9 PM CST) when solar output falls off and natural-gas peaker plants ramp up. Meanwhile, cleaner solar and wind windows a few hours away go unused.
+
+## Intended users
+University students, ML researchers, indie developers and campus compute labs whose jobs have flexible deadlines (for example "finish before 8:00 AM").
+
+## Approach
+`wattwindow run --by 08:00 <command>` intercepts the job, pulls a 24 h, 15-minute hyperlocal forecast (solar irradiance, 100 m wind, 2 m temperature) from the Meteomatics Weather API, and predicts marginal grid carbon intensity per slot with a locally trained `HistGradientBoostingRegressor`. The prediction is adjusted for ambient cooling overhead (+1.2 % per C above 24 C). WattWindow then runs the job in the lowest-emission slot before the deadline, measures real power draw (`psutil` CPU utilisation x TDP model, plus `nvidia-smi` GPU power when present) and writes an Impact Receipt.
+
+## Measured impact (job ledger)
+| Metric | Value |
+|---|---|
+| Jobs submitted | {s['total_jobs']} |
+| Jobs completed | {s['completed_jobs']} |
+| Measured energy | {s['total_wh']:.4f} Wh |
+| Run-immediately emissions | {s['baseline_gco2_total']:.4f} gCO2e |
+| WattWindow emissions | {s['actual_gco2_total']:.4f} gCO2e |
+| **Emissions avoided** | **{s['saved_gco2_total']:.4f} gCO2e** |
+| **Average reduction per job** | **{s['avg_percent_reduction']:.2f} %** |
+
+Recent completed jobs:
+
+| Job | Command | Now gCO2e/kWh | Window gCO2e/kWh | Wh | Avoided gCO2e | Cut |
+|---|---|---|---|---|---|---|
+{rows}
+
+## Scaled projection: one campus lab
+Assumptions: {config.CAMPUS_MACHINES} lab machines x {config.CAMPUS_HOURS_PER_WEEK:.0f} h/week of deferrable compute at {machine_watts:.0f} W each ({config.IDLE_BASE_WATTS:.0f} W idle + {config.CPU_TDP_WATTS:.0f} W CPU TDP) = {weekly_kwh:,.1f} kWh/week. The intensity gap is {delta_g_per_kwh:.1f} gCO2e/kWh, the {delta_source}.
+
+- **{weekly_kg:,.1f} kg CO2e avoided per week**
+- **{yearly_t:,.2f} t CO2e avoided per year**
+
+These figures come from the formula above and were not measured at campus scale.
+
+## Forecasting model (chronological holdout, no shuffling)
+| Metric | Value |
+|---|---|
+| Model | {m.get('model', 'HistGradientBoostingRegressor')} |
+| Features | {', '.join(m.get('features', ml_forecaster.FEATURES))} |
+| Train rows / test rows | {m['train_rows']} / {m['test_rows']} |
+| Train period | {m.get('train_start', '?')[:10]} to {m.get('train_end', '?')[:10]} |
+| Test period | {m.get('test_start', '?')[:10]} to {m.get('test_end', '?')[:10]} |
+| Holdout MAE | {m['mae']:.2f} gCO2e/kWh |
+| Holdout R^2 | {m['r2']:.4f} |
+| Naive "same hour yesterday" MAE | {m.get('naive_same_hour_yesterday_mae', float('nan')):.2f} gCO2e/kWh |
+
+Training data is a physically grounded synthetic ERCOT-like series covering 180 days (4,320 hourly rows). The target is a marginal intensity equation (fossil base, minus solar and capped wind displacement, plus an evening ramp, minus a weekend demand drop, plus Gaussian noise), not utility-metered history.
+
+## Tools used
+Python 3.11+, Meteomatics Weather API (`global_rad:W`, `wind_speed_100m:ms`, `t_2m:C`), scikit-learn (`HistGradientBoostingRegressor`), pandas/NumPy, psutil, nvidia-smi, SQLite (WAL mode), Typer and Rich, FastAPI and Uvicorn, and a React/TypeScript/Tailwind/Recharts dashboard.
+
+## Limitations
+- Hyperlocal weather forecasts stand in for local renewable supply. They are not utility-level locational marginal dispatch data.
+- The carbon model is trained on a synthetic ERCOT-like series, so absolute intensities are illustrative.
+- Without a physical wall wattmeter, power comes from NVIDIA GPU sensors or a CPU TDP-scaling model (about +/-10-15 %).
+- In `--fast-forward` demo mode the job runs immediately, and its emissions are accounted at the chosen window's forecast intensity.
+- Real-time or latency-critical workloads (`--urgent`) cannot be deferred without breaking user SLAs.
+"""
+
+
+@app.command()
+def report(output: Optional[Path] = typer.Option(None, "--output", "-o", help="Also write the Markdown to a file")) -> None:
+    """Print a Devpost-ready Markdown impact report."""
+    md = build_report_markdown()
+    sys.stdout.write(md)
+    sys.stdout.flush()
+    if output:
+        output.write_text(md, encoding="utf-8")
+        console.print(f"\n[green]Wrote {output}[/]")
+
+
+@app.command()
+def serve(host: str = typer.Option("127.0.0.1", help="Bind address (0.0.0.0 exposes job execution to your network)"),
+          port: int = typer.Option(8000)) -> None:
+    """Start the FastAPI server and background job worker."""
+    import uvicorn
+
+    uvicorn.run("wattwindow.api.server:app", host=host, port=port)
+
+
+if __name__ == "__main__":
+    app()
