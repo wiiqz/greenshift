@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from .. import __version__, config, db, ml_forecaster, scheduler
+from .. import __version__, carbon, config, db, ml_forecaster, scheduler
 from ..meteomatics import iso_z, utc_now
 
 
@@ -112,7 +112,10 @@ def get_forecast(
     lat: float = Query(config.DEFAULT_LAT, ge=-90.0, le=90.0),
     lon: float = Query(config.DEFAULT_LON, ge=-180.0, le=180.0),
 ) -> dict[str, Any]:
-    return scheduler.build_forecast(lat, lon)
+    try:
+        return scheduler.build_forecast(lat, lon)
+    except carbon.UnsupportedLocation as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/jobs", response_model=list[Job])

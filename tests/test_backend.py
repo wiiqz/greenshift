@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from wattwindow import config, db, meteomatics, ml_forecaster, scheduler, telemetry
+from wattwindow import carbon, config, db, meteomatics, ml_forecaster, scheduler, telemetry
 
 PY_OK = 'python -c "print(\'hello from wattwindow\')"'
 PY_FAIL = 'python -c "import sys; print(\'boom\'); sys.exit(3)"'
@@ -29,6 +29,10 @@ def isolated_env(tmp_path, model_dir, monkeypatch):
     monkeypatch.setenv("METEOMATICS_USER", "")
     monkeypatch.setenv("METEOMATICS_PASS", "")
     monkeypatch.setattr(scheduler, "FAST_FORWARD_WAIT_SEC", 0.05)
+    # No network in tests: these cover the synthetic fallback. tests/test_carbon.py covers the real model.
+    def offline(*args):
+        raise carbon.WeatherUnavailable("offline in tests")
+    monkeypatch.setattr(carbon.live, "_weather", offline)
     meteomatics.clear_cache()
     yield
     meteomatics.clear_cache()
