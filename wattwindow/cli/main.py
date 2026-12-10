@@ -275,14 +275,26 @@ def queue(limit: int = typer.Option(50, help="Maximum rows")) -> None:
 
 def build_report_markdown() -> str:
     s = db.impact_summary()
+    try:
+        from .. import carbon
+
+        real = carbon.live.metrics()
+    except Exception:  # real-data model unavailable (e.g. dataset missing)
+        real = None
     m = ml_forecaster.get_metrics()
     completed = [j for j in db.list_jobs(status="COMPLETED")]
     machine_watts = config.IDLE_BASE_WATTS + config.CPU_TDP_WATTS
     weekly_kwh = config.CAMPUS_MACHINES * config.CAMPUS_HOURS_PER_WEEK * machine_watts / 1000.0
-    if completed:
+    bt8 = (real or {}).get("backtest", {}).get("8h")
+    if bt8:
+        delta_g_per_kwh = bt8["run_now_gco2_kwh"] - bt8["scheduled_gco2_kwh"]
+        delta_source = (f"average gap in the real-data backtest for an 8-hour deadline "
+                        f"({bt8['run_now_gco2_kwh']:.1f} run-now vs {bt8['scheduled_gco2_kwh']:.1f} scheduled, "
+                        f"{bt8['jobs']:,} simulated jobs)")
+    elif completed:
         deltas = [j["baseline_gco2_kwh"] - j["scheduled_gco2_kwh"] for j in completed]
         delta_g_per_kwh = sum(deltas) / len(deltas)
-        delta_source = f"mean intensity gap across {len(completed)} completed WattWindow jobs"
+        delta_source = f"mean forecast intensity gap across {len(completed)} completed WattWindow jobs"
     else:
         fc = scheduler.build_forecast(config.DEFAULT_LAT, config.DEFAULT_LON)
         delta_g_per_kwh = fc["optimal_window"]["immediate_gco2_kwh"] - fc["optimal_window"]["avg_gco2_kwh"]
@@ -295,6 +307,36 @@ def build_report_markdown() -> str:
     weekly_kg = weekly_kwh * delta_g_per_kwh / 1000.0
     yearly_t = weekly_kg * 52 / 1000.0
 
+    if real:
+        bt = real.get("backtest", {})
+        ft = real.get("backtest_fixed_timetable", {})
+        bt_rows = "\n".join(
+            f"| {h} | {bt[h]['percent_saved']:.1f}% | {bt[h]['percent_saved_with_perfect_foresight']:.1f}% "
+            f"| {ft.get(h, {}).get('percent_saved', float('nan')):.1f}% | {bt[h]['percent_of_jobs_made_dirtier']:.1f}% |"
+            for h in ("4h", "8h", "12h", "24h") if h in bt
+        )
+        model_section = f"""## Forecasting model (real ERCOT grid data, chronological holdout)
+Trained on {real['train']['hours']:,} hours ({real['train']['from'][:10]} to {real['train']['to'][:10]}) and tested once on {real['test']['hours']:,} later hours it never saw ({real['test']['from'][:10]} to {real['test']['to'][:10]}).
+
+| Forecaster | MAE (gCO2e/kWh) |
+|---|---|
+| **WattWindow model** (R^2 {real['r2']:.3f}, bias {real['bias']:+.1f}) | **{real['mae']:.1f}** |
+| Same hour yesterday | {real['mae_same_hour_yesterday']:.1f} |
+| Fixed monthly timetable | {real['mae_fixed_timetable']:.1f} |
+
+**Backtest:** a one-hour job submitted every hour of the test period; the model chose when it ran, and the choice was scored against the real generation mix.
+
+| Deadline | CO2e cut | Best possible | Fixed timetable | Jobs made dirtier |
+|---|---|---|---|---|
+{bt_rows}
+
+Reproduce with `python -m wattwindow.carbon.evaluate`.
+"""
+    else:
+        model_section = f"""## Forecasting model (SYNTHETIC fallback)
+The real-data model was unavailable, so this report describes the fallback. Its holdout MAE ({m['mae']:.2f}) and R^2 ({m['r2']:.4f}) are measured on synthetic data generated from a known equation; they show the model recovers that equation and are **not** real-grid accuracy.
+"""
+
     rows = "\n".join(
         f"| `{j['id'][:8]}` | `{j['command'][:48]}` | {j['baseline_gco2_kwh']:.1f} | {j['scheduled_gco2_kwh']:.1f} "
         f"| {j['actual_wh']:.5f} | {j['saved_gco2_total']:.6f} | {j['percent_reduction']:.1f}%{' (projected)' if j.get('fast_forward') else ''} |"
@@ -303,7 +345,7 @@ def build_report_markdown() -> str:
 
     return f"""# WattWindow: Impact Report
 
-_Generated {iso_z(utc_now())} by `wattwindow report` (v{__version__}). Every number below is read from the local SQLite job ledger and the saved model metrics._
+_Generated {iso_z(utc_now())} by `wattwindow report` (v{__version__}). Every number below is read from the local SQLite job ledger and the model's saved holdout metrics._
 
 ## Problem
 Delay-tolerant compute (ML training, rendering, CI suites, backups) runs the moment it is submitted, often during the ERCOT evening peak (5-9 PM CST) when solar output falls off and natural-gas peaker plants ramp up. Meanwhile, cleaner solar and wind windows a few hours away go unused.
@@ -312,7 +354,7 @@ Delay-tolerant compute (ML training, rendering, CI suites, backups) runs the mom
 University students, ML researchers, indie developers and campus compute labs whose jobs have flexible deadlines (for example "finish before 8:00 AM").
 
 ## Approach
-`wattwindow run --by 08:00 <command>` intercepts the job, pulls a 24 h, 15-minute hyperlocal forecast (solar irradiance, 100 m wind, 2 m temperature) from the Meteomatics Weather API, and predicts marginal grid carbon intensity per slot with a locally trained `HistGradientBoostingRegressor`. The prediction is adjusted for ambient cooling overhead (+1.2 % per C above 24 C). WattWindow then runs the job in the lowest-emission slot before the deadline, measures real power draw (`psutil` CPU utilisation x TDP model, plus `nvidia-smi` GPU power when present) and writes an Impact Receipt.
+`wattwindow run --by 08:00 <command>` intercepts the job and pulls a 24-hour, 15-minute weather forecast from Open-Meteo for sites across the Texas grid. A `HistGradientBoostingRegressor`, trained on what ERCOT actually generated (EIA-930 hourly generation by fuel x IPCC AR5 lifecycle emission factors), predicts the grid's carbon intensity for each slot. WattWindow then runs the job in the cleanest hour that still finishes by the deadline, measures its power draw (`psutil` CPU utilisation x TDP model, plus `nvidia-smi` GPU power when present) and writes an Impact Receipt. If Open-Meteo is unreachable it falls back to a model trained on synthetic data, and the receipt says so.
 
 ## Measured impact (job ledger)
 | Metric | Value |
@@ -340,31 +382,18 @@ Assumptions: {config.CAMPUS_MACHINES} lab machines x {config.CAMPUS_HOURS_PER_WE
 
 These figures come from the formula above and were not measured at campus scale.
 
-## Forecasting model (chronological holdout, no shuffling, SYNTHETIC data)
-These scores are measured on synthetic data generated from a known equation. They show the model recovers that equation; they are **not** real-grid forecast accuracy.
-
-| Metric | Value |
-|---|---|
-| Model | {m.get('model', 'HistGradientBoostingRegressor')} |
-| Features | {', '.join(m.get('features', ml_forecaster.FEATURES))} |
-| Train rows / test rows | {m['train_rows']} / {m['test_rows']} |
-| Train period | {m.get('train_start', '?')[:10]} to {m.get('train_end', '?')[:10]} |
-| Test period | {m.get('test_start', '?')[:10]} to {m.get('test_end', '?')[:10]} |
-| Holdout MAE (synthetic) | {m['mae']:.2f} gCO2e/kWh |
-| Holdout R^2 (synthetic) | {m['r2']:.4f} |
-| Naive "same hour yesterday" MAE | {m.get('naive_same_hour_yesterday_mae', float('nan')):.2f} gCO2e/kWh |
-
-Training data is a physically grounded synthetic ERCOT-like series covering 180 days (4,320 hourly rows). The target is a marginal intensity equation (fossil base, minus solar and capped wind displacement, plus an evening ramp, minus a weekend demand drop, plus Gaussian noise), not utility-metered history.
-
+{model_section}
 ## Tools used
-Python 3.11+, Meteomatics Weather API (`global_rad:W`, `wind_speed_100m:ms`, `t_2m:C`), scikit-learn (`HistGradientBoostingRegressor`), pandas/NumPy, psutil, nvidia-smi, SQLite (WAL mode), Typer and Rich, FastAPI and Uvicorn, and a React/TypeScript/Tailwind/Recharts dashboard.
+Python 3.11+, Open-Meteo forecasts (shortwave radiation, 100 m wind, 2 m temperature), U.S. EIA-930 hourly generation by fuel, IPCC AR5 lifecycle emission factors, scikit-learn (`HistGradientBoostingRegressor`), pandas/NumPy, psutil, nvidia-smi, SQLite (WAL mode), Typer and Rich, FastAPI and Uvicorn, and a React/TypeScript/Tailwind/Recharts dashboard. The Meteomatics Weather API client is built in but was not used because the hackathon login expired.
 
 ## Limitations
-- Hyperlocal weather forecasts stand in for local renewable supply. They are not utility-level locational marginal dispatch data.
-- The carbon model is trained on a synthetic ERCOT-like series, so absolute intensities are illustrative.
-- Without a physical wall wattmeter, power comes from NVIDIA GPU sensors or a CPU TDP-scaling model (about +/-10-15 %).
-- In `--fast-forward` demo mode the job runs immediately, and its emissions are accounted at the chosen window's forecast intensity.
-- Real-time or latency-critical workloads (`--urgent`) cannot be deferred without breaking user SLAs.
+- Texas (ERCOT) only. A California model did worse than assuming today repeats yesterday, so it was dropped.
+- This is the grid's average carbon intensity. The true effect of moving one job depends on which power plant responds (the marginal unit), which is not modelled.
+- Most of the cut comes from being willing to wait: a fixed timetable that always picks the usually cleanest hour gets most of the saving, and the model adds a little on top.
+- Some jobs end up in a dirtier hour than if they had started right away (see "Jobs made dirtier" above).
+- Without a physical wall wattmeter, energy is estimated from CPU utilisation x TDP unless an NVIDIA power sensor is present.
+- In `--fast-forward` demo mode the job runs immediately, so its saving is projected from the chosen window's forecast.
+- Latency-critical workloads (`--urgent`) cannot be deferred.
 """
 
 
