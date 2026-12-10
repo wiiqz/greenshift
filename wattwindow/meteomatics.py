@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -21,7 +22,10 @@ from . import config
 log = logging.getLogger(__name__)
 
 DATA_SOURCE_LIVE = "live_meteomatics"
+DATA_SOURCE_OPEN_METEO = "live_open_meteo"
 DATA_SOURCE_FALLBACK = "cached_ercot_profile"
+LIVE_SOURCES = (DATA_SOURCE_LIVE, DATA_SOURCE_OPEN_METEO)
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 
 PARAM_KEYS = {
     "global_rad:W": "global_rad_w",
@@ -135,6 +139,63 @@ def fetch_live(lat: float, lon: float, start: datetime, credentials: tuple[str, 
 
 
 # --------------------------------------------------------------------------------------------
+# Open-Meteo (no API key): second live source
+# --------------------------------------------------------------------------------------------
+def fetch_open_meteo(lat: float, lon: float, start: datetime) -> list[dict[str, Any]]:
+    """15-minute shortwave radiation and 2 m temperature, plus hourly 100 m wind interpolated
+    linearly onto the 15-minute grid (Open-Meteo has no 15-minute 100 m wind)."""
+    start = floor_to_slot(start)
+    params = {
+        "latitude": f"{lat:.4f}",
+        "longitude": f"{lon:.4f}",
+        "minutely_15": "shortwave_radiation,temperature_2m",
+        "hourly": "wind_speed_100m",
+        "wind_speed_unit": "ms",
+        "timezone": "GMT",
+        "forecast_days": 3,
+    }
+    try:
+        resp = requests.get(OPEN_METEO_URL, params=params, timeout=config.HTTP_TIMEOUT_SEC)
+    except requests.RequestException as exc:
+        raise MeteomaticsError(f"Open-Meteo request failed: {exc.__class__.__name__}") from exc
+    if resp.status_code != 200:
+        raise MeteomaticsError(f"Open-Meteo HTTP {resp.status_code}")
+    try:
+        payload = resp.json()
+    except ValueError as exc:
+        raise MeteomaticsError("Open-Meteo response was not JSON") from exc
+    return parse_open_meteo(payload, start)
+
+
+def parse_open_meteo(payload: dict[str, Any], start: datetime) -> list[dict[str, Any]]:
+    try:
+        m15, hourly = payload["minutely_15"], payload["hourly"]
+        rad = {iso_z(parse_iso(t)): v for t, v in zip(m15["time"], m15["shortwave_radiation"])}
+        temp = {iso_z(parse_iso(t)): v for t, v in zip(m15["time"], m15["temperature_2m"])}
+        wind_h = {parse_iso(t): v for t, v in zip(hourly["time"], hourly["wind_speed_100m"]) if v is not None}
+    except (KeyError, TypeError) as exc:
+        raise MeteomaticsError(f"unexpected Open-Meteo payload ({exc})") from exc
+    start = floor_to_slot(start)
+    slots = []
+    for i in range(config.FORECAST_SLOTS):
+        ts = start + SLOT_DELTA * i
+        key = iso_z(ts)
+        hour0 = ts.replace(minute=0)
+        w0, w1 = wind_h.get(hour0), wind_h.get(hour0 + timedelta(hours=1))
+        if rad.get(key) is None or temp.get(key) is None or w0 is None:
+            raise MeteomaticsError(f"Open-Meteo has no complete data for {key}")
+        frac = ts.minute / 60.0
+        wind = w0 if w1 is None else w0 + (w1 - w0) * frac
+        slots.append({
+            "timestamp": key,
+            "global_rad_w": round(max(0.0, float(rad[key])), 2),
+            "wind_speed_100m_ms": round(max(0.0, float(wind)), 2),
+            "temp_2m_c": round(float(temp[key]), 2),
+        })
+    return slots
+
+
+# --------------------------------------------------------------------------------------------
 # Deterministic fallback: cached ERCOT coastal Texas diurnal profile
 # --------------------------------------------------------------------------------------------
 def _solar_hour(ts: datetime, lon: float) -> float:
@@ -198,7 +259,7 @@ def fallback_profile(lat: float, lon: float, start: datetime) -> list[dict[str, 
 # Public entry point with a small in-memory cache
 # --------------------------------------------------------------------------------------------
 _cache: dict[tuple[float, float, str], tuple[float, dict[str, Any]]] = {}
-_failures: dict[tuple[float, float], tuple[float, str]] = {}
+_failures: dict[tuple, tuple[float, str]] = {}
 _cache_lock = threading.Lock()
 
 
@@ -208,9 +269,37 @@ def clear_cache() -> None:
         _failures.clear()
 
 
+def open_meteo_enabled() -> bool:
+    return os.getenv("WATTWINDOW_DISABLE_OPEN_METEO", "").strip().lower() not in ("1", "true", "yes")
+
+
+def _try_source(name: str, loc: tuple[float, float], use_cache: bool, fetch) -> tuple[list | None, str | None]:
+    """Run one live source with failure caching. Returns (slots, None) or (None, reason)."""
+    mono = time.monotonic()
+    with _cache_lock:
+        failed = _failures.get((name, *loc))
+    if use_cache and failed and mono - failed[0] < config.FAILURE_CACHE_SEC:
+        return None, failed[1]
+    try:
+        slots = fetch()
+        with _cache_lock:
+            _failures.pop((name, *loc), None)
+        return slots, None
+    except Exception as exc:  # any failure -> try the next source
+        reason = f"{name} unavailable ({exc})"
+        log.warning("%s", reason)
+        with _cache_lock:
+            _failures[(name, *loc)] = (mono, reason)
+        return None, reason
+
+
 def get_weather_forecast(lat: float, lon: float, now: datetime | None = None,
                          use_cache: bool = True) -> dict[str, Any]:
-    """Return ``{"data_source", "fallback_reason", "start", "slots"}`` with exactly 96 slots."""
+    """Return ``{"data_source", "fallback_reason", "start", "slots"}`` with exactly 96 slots.
+
+    Source order: Meteomatics (if credentials are set) -> Open-Meteo (no key) -> deterministic
+    cached ERCOT profile. ``fallback_reason`` explains why earlier sources were skipped.
+    """
     start = floor_to_slot(now or utc_now())
     loc = (round(lat, 4), round(lon, 4))
     key = (*loc, iso_z(start))
@@ -222,33 +311,29 @@ def get_weather_forecast(lat: float, lon: float, now: datetime | None = None,
             if hit and mono - hit[0] < config.FORECAST_CACHE_SEC:
                 return {**hit[1], "slots": [dict(s) for s in hit[1]["slots"]]}
 
+    reasons: list[str] = []
     credentials = config.get_meteomatics_credentials()
-    reason: str | None = None
+    candidates = []
     if credentials is None:
-        reason = "METEOMATICS_USER / METEOMATICS_PASS not set"
+        reasons.append("Meteomatics credentials not set")
     else:
-        with _cache_lock:
-            failed = _failures.get(loc)
-        if use_cache and failed and mono - failed[0] < config.FAILURE_CACHE_SEC:
-            reason = failed[1]
-        else:
-            try:
-                slots = fetch_live(lat, lon, start, credentials)
-                result = {"data_source": DATA_SOURCE_LIVE, "fallback_reason": None,
-                          "start": iso_z(start), "slots": slots}
-                with _cache_lock:
-                    _cache[key] = (mono, result)
-                    _failures.pop(loc, None)
-                return {**result, "slots": [dict(s) for s in slots]}
-            except Exception as exc:  # any failure -> deterministic fallback
-                reason = f"Meteomatics unavailable ({exc})"
-                log.warning("%s; using cached ERCOT profile", reason)
-                with _cache_lock:
-                    _failures[loc] = (mono, reason)
+        candidates.append((DATA_SOURCE_LIVE, "Meteomatics", lambda: fetch_live(lat, lon, start, credentials)))
+    if open_meteo_enabled():
+        candidates.append((DATA_SOURCE_OPEN_METEO, "Open-Meteo", lambda: fetch_open_meteo(lat, lon, start)))
+
+    for source, name, fetch in candidates:
+        slots, reason = _try_source(name, loc, use_cache, fetch)
+        if slots is not None:
+            result = {"data_source": source, "fallback_reason": "; ".join(reasons) or None,
+                      "start": iso_z(start), "slots": slots}
+            with _cache_lock:
+                _cache[key] = (mono, result)
+            return {**result, "slots": [dict(s) for s in slots]}
+        reasons.append(reason or f"{name} unavailable")
 
     return {
         "data_source": DATA_SOURCE_FALLBACK,
-        "fallback_reason": reason,
+        "fallback_reason": "; ".join(reasons) or None,
         "start": iso_z(start),
         "slots": fallback_profile(lat, lon, start),
     }
