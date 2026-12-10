@@ -150,6 +150,11 @@ def _weather(region: Region, lat: float, lon: float) -> pd.DataFrame:
     return frame
 
 
+def reset_caches() -> None:
+    """After new data arrives: the renewable score's past-year reference must be re-read."""
+    _past_year.cache_clear()
+
+
 @lru_cache(maxsize=4)
 def _past_year(region: Region) -> np.ndarray:
     return np.sort(load(region)[TARGET].iloc[-8760:].to_numpy())

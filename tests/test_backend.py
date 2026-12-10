@@ -373,7 +373,8 @@ def test_api_jobs_and_summary(client):
     assert client.get("/api/jobs").json() == []
     empty = client.get("/api/impact-summary").json()
     assert empty == {"total_jobs": 0, "completed_jobs": 0, "total_wh": 0.0, "baseline_gco2_total": 0.0,
-                     "actual_gco2_total": 0.0, "saved_gco2_total": 0.0, "avg_percent_reduction": 0.0}
+                     "actual_gco2_total": 0.0, "saved_gco2_total": 0.0, "avg_percent_reduction": 0.0,
+                     "verified_jobs": 0, "verified_saved_gco2_total": 0.0}
 
     r = client.post("/api/jobs", json={"command": PY_OK, "deadline_hours": 8, "fast_forward": True})
     assert r.status_code == 200, r.text

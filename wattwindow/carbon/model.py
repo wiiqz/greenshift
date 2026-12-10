@@ -1,7 +1,8 @@
 """Weather-to-carbon model: features, fitting and prediction."""
 from __future__ import annotations
 
-from functools import lru_cache
+import threading
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -71,10 +72,58 @@ def predict(model: HistGradientBoostingRegressor, weather: pd.DataFrame, region:
     return model.predict(features(weather, region, getattr(model, "extra", ())))
 
 
-@lru_cache(maxsize=4)
+_models: dict[tuple, HistGradientBoostingRegressor] = {}
+_info: dict[tuple, dict] = {}
+_lock = threading.Lock()
+
+
+def _fit_live(region: Region, weather: str, extra: tuple[str, ...]):
+    data = load(region, weather)
+    model = fit(data, region, extra)
+    info = {"trained_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "trained_through": data.index.max().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "training_hours": len(data)}
+    return model, info
+
+
 def trained(region: Region, weather: str = "open_meteo",
             extra: tuple[str, ...] = ()) -> HistGradientBoostingRegressor:
     """The live model, fitted on every hour we have. Takes a few seconds on first use, which
     avoids shipping a pickle that breaks between scikit-learn versions. `extra=EXTRA` adds the
-    ECMWF inputs; without them it is the original single-forecast model, used as the fallback."""
-    return fit(load(region, weather), region, extra)
+    ECMWF inputs; without them it is the original single-forecast model, used as the fallback.
+    `retrain` replaces it with one fitted on newer data."""
+    key = (region, weather, tuple(extra))
+    with _lock:
+        model = _models.get(key)
+    if model is None:
+        model, info = _fit_live(region, weather, tuple(extra))
+        with _lock:
+            model = _models.setdefault(key, model)
+            _info.setdefault(key, info)
+    return model
+
+
+def retrain(region: Region, weather: str = "open_meteo") -> dict:
+    """Refit every live model of this region on the current data, then swap them in at once.
+    Requests keep using the old models until the new ones are ready."""
+    with _lock:
+        keys = [k for k in _models if k[0] == region and k[1] == weather]
+    keys = keys or [(region, weather, tuple(EXTRA)), (region, weather, ())]
+    fresh = {k: _fit_live(region, weather, k[2]) for k in keys}
+    with _lock:
+        for k, (model, info) in fresh.items():
+            _models[k], _info[k] = model, info
+    return status(region, weather)
+
+
+def status(region: Region, weather: str = "open_meteo") -> dict:
+    """When the live model (with ECMWF inputs) was fitted and the last hour it learned from."""
+    with _lock:
+        return dict(_info.get((region, weather, tuple(EXTRA))) or {})
+
+
+def reset() -> None:
+    """Forget the fitted models (tests)."""
+    with _lock:
+        _models.clear()
+        _info.clear()

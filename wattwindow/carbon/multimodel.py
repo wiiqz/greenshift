@@ -23,7 +23,7 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score
 
 from .dataset import OUT, RAW, START, VARS, WEATHER_URL
-from .evaluate import DEADLINES, TRAIN_END, backtest
+from .evaluate import DEADLINES, TEST_END, TRAIN_END, backtest
 from .model import PARAMS, TARGET, features, load
 from .regions import ERCOT, Region
 
@@ -31,18 +31,18 @@ MODELS = {"ecmwf_ifs025": "ec", "icon_seamless": "icon"}
 CACHE = RAW / "open_meteo_models"
 
 
-def fetch(region: Region, end: str, models: dict[str, str] = MODELS) -> pd.DataFrame:
+def fetch(region: Region, end: str, models: dict[str, str] = MODELS, start: str = START) -> pd.DataFrame:
     """Day-ahead forecasts per site and model, columns like `wind_ec_<site>`, hour-ending UTC."""
     CACHE.mkdir(parents=True, exist_ok=True)
     columns = {}
     for model, tag in models.items():
         for site in region.sites:
-            path = CACHE / f"{region.key}_{model}_{site.key}_{START}_{end}.json"
+            path = CACHE / f"{region.key}_{model}_{site.key}_{start}_{end}.json"
             if path.exists():
                 hourly = json.loads(path.read_text())
             else:
                 params = {
-                    "latitude": site.lat, "longitude": site.lon, "start_date": START, "end_date": end,
+                    "latitude": site.lat, "longitude": site.lon, "start_date": start, "end_date": end,
                     "hourly": ",".join(f"{v}_previous_day1" for v in VARS), "wind_speed_unit": "ms",
                     "models": model,
                 }
@@ -75,7 +75,7 @@ def build(region: Region = ERCOT) -> Path:
     ec.index.name = "hour_end_utc"
     ec = ec[ec.index.isin(pd.to_datetime(base.index, utc=True))]
     path = OUT / f"{region.key}_ecmwf.csv.gz"
-    ec.round(2).to_csv(path, compression={"method": "gzip", "mtime": 0})
+    ec.round(2).to_csv(path, compression={"method": "gzip", "mtime": 0}, lineterminator="\n")
     print(f"  {len(ec)} hours of ECMWF forecasts -> {path}")
     return path
 
@@ -84,6 +84,7 @@ def evaluate(region: Region = ERCOT) -> dict:
     from sklearn.ensemble import HistGradientBoostingRegressor
 
     base = load(region)
+    base = base[base.index <= TEST_END]
     base = base[[c for c in base.columns if not any(f"_{t}_" in c for t in MODELS.values())]]
     extra = fetch(region, end=str(base.index.max().date()))
     data = base.join(extra, how="inner").dropna()
