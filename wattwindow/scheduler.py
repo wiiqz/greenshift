@@ -116,17 +116,20 @@ def schedule_job(command: str, deadline_iso: str, lat: float, lon: float,
     now = now or utc_now()
     deadline_iso = iso_z(parse_iso(deadline_iso))
     forecast = build_forecast(lat, lon, now=now)
-    choice = find_optimal_slot(forecast["slots"], deadline_iso)
+    # Same rule as the dashboard: the cleanest hour that still finishes by the deadline.
+    first = parse_iso(forecast["slots"][0]["timestamp"])
+    hours_left = (parse_iso(deadline_iso) - first).total_seconds() / 3600.0
+    plan = carbon.choose_window(forecast["slots"], hours_left)
     job = {
         "id": uuid.uuid4().hex,
         "command": command,
         "deadline_iso": deadline_iso,
-        "scheduled_start_iso": choice["best_slot"]["timestamp"],
+        "scheduled_start_iso": iso_z(plan.start),
         "status": "QUEUED",
         "lat": float(lat),
         "lon": float(lon),
-        "baseline_gco2_kwh": choice["baseline_gco2_kwh"],
-        "scheduled_gco2_kwh": choice["scheduled_gco2_kwh"],
+        "baseline_gco2_kwh": plan.baseline_gco2_kwh,
+        "scheduled_gco2_kwh": plan.scheduled_gco2_kwh,
         # millisecond precision keeps ORDER BY created_at stable for jobs created in one second
         "fast_forward": 1 if fast_forward else 0,
         "data_source": forecast["meta"]["data_source"],
