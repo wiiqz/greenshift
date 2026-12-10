@@ -5,6 +5,10 @@ Run: ``uvicorn wattwindow.api.server:app --host 127.0.0.1 --port 8000``
 Security note: ``POST /api/jobs`` executes shell commands by design. CORS is therefore limited
 to the local dashboard origins by default (override with ``WATTWINDOW_CORS_ORIGINS``), and the
 server should be bound to 127.0.0.1 unless you trust everyone on the network.
+
+Public mode (``WATTWINDOW_PUBLIC=1``, used for the hosted demo): the API is read-only. Every
+non-read request (including ``POST /api/jobs``) gets 403 from a middleware before routing, the
+handler and the scheduler refuse again, and the job worker and data refresher never start.
 """
 
 from __future__ import annotations
@@ -14,8 +18,9 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .. import __version__, carbon, config, db, ml_forecaster, scheduler
@@ -79,6 +84,12 @@ class ImpactSummary(BaseModel):
 async def lifespan(app: FastAPI):
     db.init_db()
     ml_forecaster.ensure_model()
+    if config.is_public_mode():
+        # Read-only demo (serverless): no job worker, no background refresher.
+        app.state.worker = None
+        app.state.refresher = None
+        yield
+        return
     worker = scheduler.JobWorker()
     worker.start()
     app.state.worker = worker
@@ -97,11 +108,27 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="WattWindow API", version=__version__, lifespan=lifespan)
+
+_READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _public_forbidden() -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": config.PUBLIC_MODE_MESSAGE})
+
+
+@app.middleware("http")
+async def public_read_only(request: Request, call_next):
+    """In public mode refuse every write before routing or body parsing happens."""
+    if config.is_public_mode() and request.method.upper() not in _READ_METHODS:
+        return _public_forbidden()
+    return await call_next(request)
+
+
 _origins = config.get_cors_origins()
-app.add_middleware(
+app.add_middleware(  # added last, so it wraps the guard and the 403 still carries CORS headers
     CORSMiddleware,
     allow_origins=_origins,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"] if config.is_public_mode() else ["*"],
     allow_headers=["*"],
 )
 
@@ -177,11 +204,15 @@ def get_job(job_id: str) -> dict[str, Any]:
 
 @app.post("/api/jobs", response_model=Job)
 def create_job(body: JobCreate) -> dict[str, Any]:
+    if config.is_public_mode():  # second line of defence behind the middleware
+        raise HTTPException(status_code=403, detail=config.PUBLIC_MODE_MESSAGE)
     deadline_iso = iso_z(utc_now() + timedelta(hours=body.deadline_hours))
     try:
         job = scheduler.schedule_and_maybe_run(
             body.command, deadline_iso, lat=body.lat, lon=body.lon, fast_forward=body.fast_forward
         )
+    except config.PublicModeError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _job_out(job)
