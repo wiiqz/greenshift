@@ -1,0 +1,51 @@
+/* pt-vt: a window blind between / and /app/ (cross-document view transition, after studio-web page-transitions/view-transitions).
+   Six vertical slats part, then rise one after another: the page behind shows through. <html data-blind="down"> on the arriving
+   page lowers it over the old page instead. 0.65 s. Both pages need it linked from <head>, and the opt-in rule below repeated in an
+   inline <style> before it: when the rule only comes from a file, Chrome (159) drops about half the transitions on a slow load. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+[data-site-mark] { view-transition-name: site-mark; }
+
+/* how far down each slat reaches, and half the gap between two */
+@property --slat-1 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@property --slat-2 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@property --slat-3 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@property --slat-4 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@property --slat-5 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@property --slat-6 { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@property --slat-gap { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes slat-1 { to { --slat-1: 0%; } }
+@keyframes slat-2 { to { --slat-2: 0%; } }
+@keyframes slat-3 { to { --slat-3: 0%; } }
+@keyframes slat-4 { to { --slat-4: 0%; } }
+@keyframes slat-5 { to { --slat-5: 0%; } }
+@keyframes slat-6 { to { --slat-6: 0%; } }
+@keyframes slat-gap { to { --slat-gap: clamp(1.5px, 0.21vw, 3px); } }
+@keyframes mark-out { to { opacity: 0; } }
+@keyframes mark-in { from { opacity: 0; } }
+
+html { --blind-ease: cubic-bezier(0.7, 0, 0.2, 1); }
+html::view-transition { background: var(--night, #00384b); }   /* behind both pages, so nothing flashes white */
+
+html::view-transition-old(root), html[data-blind='down']::view-transition-new(root) {
+  z-index: 1;
+  animation: slat-gap 0.2s ease-out both,
+    slat-1 0.45s var(--blind-ease) both, slat-2 0.45s var(--blind-ease) 0.04s both, slat-3 0.45s var(--blind-ease) 0.08s both,
+    slat-4 0.45s var(--blind-ease) 0.12s both, slat-5 0.45s var(--blind-ease) 0.16s both, slat-6 0.45s var(--blind-ease) 0.2s both;
+  clip-path: polygon(
+    var(--slat-gap) 0, var(--slat-gap) var(--slat-1), calc(100% / 6 - var(--slat-gap)) var(--slat-1), calc(100% / 6 - var(--slat-gap)) 0,
+    calc(100% / 6 + var(--slat-gap)) 0, calc(100% / 6 + var(--slat-gap)) var(--slat-2), calc(200% / 6 - var(--slat-gap)) var(--slat-2), calc(200% / 6 - var(--slat-gap)) 0,
+    calc(200% / 6 + var(--slat-gap)) 0, calc(200% / 6 + var(--slat-gap)) var(--slat-3), calc(50% - var(--slat-gap)) var(--slat-3), calc(50% - var(--slat-gap)) 0,
+    calc(50% + var(--slat-gap)) 0, calc(50% + var(--slat-gap)) var(--slat-4), calc(400% / 6 - var(--slat-gap)) var(--slat-4), calc(400% / 6 - var(--slat-gap)) 0,
+    calc(400% / 6 + var(--slat-gap)) 0, calc(400% / 6 + var(--slat-gap)) var(--slat-5), calc(500% / 6 - var(--slat-gap)) var(--slat-5), calc(500% / 6 - var(--slat-gap)) 0,
+    calc(500% / 6 + var(--slat-gap)) 0, calc(500% / 6 + var(--slat-gap)) var(--slat-6), calc(100% - var(--slat-gap)) var(--slat-6), calc(100% - var(--slat-gap)) 0);
+}
+html::view-transition-new(root), html[data-blind='down']::view-transition-old(root) { z-index: 0; animation: none; clip-path: none; }
+html[data-blind='down']::view-transition-new(root) { animation-direction: reverse; animation-delay: 0.45s, 0s, 0.04s, 0.08s, 0.12s, 0.16s, 0.2s; }   /* the gaps close last */
+
+/* the wordmark stays and changes ink as the first slat passes it */
+html::view-transition-group(site-mark) { animation-duration: 0.65s; animation-timing-function: var(--blind-ease); }
+html::view-transition-old(site-mark) { animation: mark-out 0.12s 0.3s both; }
+html::view-transition-new(site-mark) { animation: mark-in 0.12s 0.3s both; }
+html[data-blind='down']::view-transition-old(site-mark), html[data-blind='down']::view-transition-new(site-mark) { animation-delay: 0.08s; }

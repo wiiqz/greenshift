@@ -1,0 +1,131 @@
+/* nav (MO-06, after studio-web replicas/MO): highlight wipe, and a bar that takes the tone of the section under it.
+   Where two sections meet inside the bar, the bar is cut at that line: --seam is its distance from the bar's top, the plain
+   colours belong to the section above it, the -2 colours to the one below. So no word is ever caught half changed.
+   Everything in the bar is a 44 px box on one line, which is what lets one --seam serve them all. */
+:root { --bar: 72px; }
+.nav { --seam-in: calc(var(--seam, 0px) - (var(--bar) - 44px) / 2);
+  position: fixed; inset: 0 0 auto; z-index: 50; height: var(--bar); color: var(--ink); font: 500 1rem / 1.25 var(--font-sans); }
+.nav[data-tone='dark'] { --ground: var(--under, var(--night)); --ink: var(--color-ground); --line: var(--color-slot-late); --wipe: var(--color-slot-late); --fill: var(--color-ground); --fill-ink: var(--color-ink); --fill-wipe: var(--sky); }
+.nav[data-tone='light'] { --ground: var(--under, var(--color-ground)); --ink: var(--color-ink); --line: var(--color-rule); --wipe: var(--color-rule); --fill: var(--color-base); --fill-ink: var(--color-on-base); --fill-wipe: var(--night); }
+.nav[data-next='dark'] { --ground-2: var(--under-2, var(--night)); --ink-2: var(--color-ground); --line: var(--color-slot-late); --wipe-2: var(--color-slot-late); --fill-2: var(--color-ground); --fill-ink-2: var(--color-ink); --fill-wipe-2: var(--sky); }
+.nav[data-next='light'] { --ground-2: var(--under-2, var(--color-ground)); --ink-2: var(--color-ink); --line: var(--color-rule); --wipe-2: var(--color-rule); --fill-2: var(--color-base); --fill-ink-2: var(--color-on-base); --fill-wipe-2: var(--night); }
+
+.nav::before { content: ''; position: absolute; inset: 0; z-index: -3; background: var(--ground); box-shadow: 0 1px 0 var(--line); transition: opacity 0.25s; }
+.nav[data-top]::before { opacity: 0; }
+
+.nav__bar { display: flex; align-items: center; gap: 12px; height: 100%; padding-inline: var(--pad); }
+.nav__bar :is(a, button) { position: relative; isolation: isolate; flex: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.nav__t { position: relative; display: flex; align-items: center; height: 44px; }
+.nav__mark { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 700; }
+
+.nav__cta { padding-inline: 16px; color: var(--fill-ink); font-weight: 600; }
+.nav__cta::before, .nav__cta::after { content: ''; position: absolute; inset: 2px 0; z-index: -1; border-radius: 10px; background: var(--fill); }
+.nav__cta::after { background: var(--fill-wipe); }
+
+.nav__link { display: block; }
+
+/* the wipe: in from the left, out to the right; it stays behind the link of the section being read */
+.nav__link .nav__t::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border-radius: 8px; background: var(--wipe); }
+.nav__link .nav__t::before, .nav__cta::after { transform: scaleX(0); transform-origin: right center; transition: transform 0.6s cubic-bezier(0.2, 1, 0.36, 1); }
+.nav__link:is(:focus-visible, [aria-current]) .nav__t::before, .nav__cta:focus-visible::after { transform: none; transform-origin: left center; transition-duration: 0.9s; }
+@media (hover: hover) and (pointer: fine) {
+  .nav__link:hover .nav__t::before, .nav__cta:hover::after { transform: none; transform-origin: left center; transition-duration: 0.9s; }
+}
+.nav :is(a, button):focus-visible { outline-offset: 0; border-radius: 10px; }
+.nav :is(a, button):active { opacity: 0.8; }
+
+/* motion switch (I3-08, studio-web visitor-controls): the icon says what a press will do */
+.ms-pill { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; font-size: var(--t-small); }
+.ms-pill::before { content: ''; position: absolute; inset: 4px 0; z-index: -1; border: 1px solid var(--color-control); border-radius: 999px; transition: border-color 0.16s; }
+.ms-pill:hover::before { border-color: var(--ink); }
+.ms-pill .nav__t { min-width: 6.2em; }
+.ms-pill__icon { position: relative; flex: none; width: 10px; height: 10px; }
+.ms-pill__icon::before, .ms-pill__icon::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; background: currentColor; }
+.ms-pill__icon::before { left: 1px; }
+.ms-pill__icon::after { right: 1px; }
+:root[data-motion='paused'] .ms-pill__icon::before { width: 9px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+:root[data-motion='paused'] .ms-pill__icon::after { display: none; }
+:root[data-motion='paused'] [data-loop], :root[data-motion='paused'] [data-loop]::before, :root[data-motion='paused'] [data-loop]::after { animation-play-state: paused !important; }
+
+/* a seam is inside the bar */
+.nav[data-next]::before { background: linear-gradient(var(--ground) var(--seam), var(--ground-2) 0); }
+.nav[data-next] .nav__cta::before { background: linear-gradient(var(--fill) calc(var(--seam-in) - 2px), var(--fill-2) 0); }
+.nav[data-next] .nav__cta::after { background: linear-gradient(var(--fill-wipe) calc(var(--seam-in) - 2px), var(--fill-wipe-2) 0); }
+.nav[data-next] .nav__mark .nav__t { color: transparent; background-image: linear-gradient(var(--ink) var(--seam-in), var(--ink-2) 0); -webkit-background-clip: text; background-clip: text; }
+.nav[data-next] .nav__cta .nav__t { color: transparent; background-image: linear-gradient(var(--fill-ink) var(--seam-in), var(--fill-ink-2) 0); -webkit-background-clip: text; background-clip: text; }
+
+@media (min-width: 60em) {
+  .nav__menu, .nav__scrim { display: none; }
+  .nav__sheet { display: flex; flex: 1; align-items: center; gap: 16px; }
+  .nav__sheet::before { content: ''; flex: 0 1 calc(34.3vw - var(--pad) - 182px); }   /* links start on the fifth of twelve columns */
+  .nav__links { display: flex; gap: 2px; }
+  .nav__link .nav__t { padding-inline: 10px; }
+  .ms-pill { margin-left: auto; }
+  .nav[data-next] :is(.nav__link, .ms-pill) .nav__t { color: transparent; background-image: linear-gradient(var(--ink) var(--seam-in), var(--ink-2) 0); -webkit-background-clip: text; background-clip: text; }
+  .nav[data-next] .nav__link .nav__t::before { background: linear-gradient(var(--wipe) calc(var(--seam-in) - 4px), var(--wipe-2) 0); }
+  .nav[data-next] .ms-pill__icon::before, .nav[data-next] .ms-pill__icon::after { background: linear-gradient(var(--ink) calc(var(--seam-in) - 17px), var(--ink-2) 0); }
+}
+
+/* phone: the links and the switch drop in a sheet (MO-25) behind the bar. Six slats, as in the page transition. */
+@media (max-width: 59.99em) {
+  :root { --bar: 64px; }
+  .nav__bar { gap: 4px; }
+  .nav__cta { order: 1; margin-left: auto; padding-inline: 14px; text-transform: capitalize; }
+  .nav__more { display: none; }   /* leaves "Dashboard" */
+  .nav__menu { order: 2; padding-inline: 10px; margin-right: -10px; font-weight: 600; }
+  .nav__roll { height: 1.25em; overflow: clip; }
+  .nav__roll span { display: block; transition: transform 0.65s cubic-bezier(0.16, 1, 0.35, 1); }
+  .nav[data-open] .nav__roll span { transform: translateY(-1.25em); }
+  .nav[data-next] .nav__roll span { color: transparent; background-image: linear-gradient(var(--ink) calc(var(--seam-in) - 12px), var(--ink-2) 0); -webkit-background-clip: text; background-clip: text; }
+
+  .nav__scrim { position: fixed; inset: 0; z-index: -2; background: color-mix(in srgb, var(--color-ink) 62%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); touch-action: none; }
+  .nav__sheet { position: absolute; inset: 0 0 auto; z-index: -1; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--bar) + 12px) var(--pad) 24px; color: var(--color-ground); --ink: var(--color-ground); --wipe: var(--color-slot-late);
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.3) 1px, rgb(0 0 0 / 0.12) 0, rgb(255 255 255 / 0.04)) 0 0 / calc(100% / 6) 100% var(--night); }
+  .nav__scrim, .nav__sheet { visibility: hidden; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s, visibility 0s 0.3s; }
+  .nav__scrim { opacity: 0; }
+  .nav__sheet { transform: translateY(-100%); }
+  .nav[data-open] :is(.nav__scrim, .nav__sheet) { visibility: visible; opacity: 1; transform: none; transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s, visibility 0s; }
+
+  .nav__links li { border-bottom: 1px solid var(--color-slot-late); }
+  .nav[data-open] .nav__links li { animation: nav-rise 0.95s cubic-bezier(0.22, 1, 0.36, 1) calc(0.1s + var(--i, 0) * 0.04s) backwards; }
+  .nav__links li:nth-child(2) { --i: 1; }
+  .nav__links li:nth-child(3) { --i: 2; }
+  .nav__links li:nth-child(4) { --i: 3; }
+  .nav__link .nav__t { width: fit-content; height: auto; margin-left: -10px; padding: 0.22em 10px 0.26em; font: 600 clamp(2.75rem, 13.4vw, 4.5rem) / 1 var(--font-display); letter-spacing: -0.04em; }
+  .nav__link .nav__t::before { inset: 6px 0; }
+  .ms-pill { margin-top: 24px; font-size: var(--t-body); }
+  :root:has(.nav[data-open]) { overflow: hidden; }
+}
+@media (max-width: 59.99em) and (max-height: 32em) {   /* a phone on its side: two columns, so nothing scrolls under the bar */
+  .nav__links { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .nav__link .nav__t { font-size: 2.5rem; }
+}
+@media (max-width: 22.4em) {
+  .nav__mark .nav__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nav__mark { min-width: 44px; height: 44px; }
+}
+@keyframes nav-rise { from { opacity: 0; transform: translateY(20%); } }
+
+/* Before the head script has run, or without JavaScript: no Menu, no switch, the links in a row that scrolls away with the page. */
+:root:not([data-motion]) :is(.nav__menu, .ms-pill) { display: none; }
+@media (max-width: 59.99em) {
+  :root:not([data-motion]) {
+    .nav { position: static; height: auto; background: var(--night); }
+    .nav__bar { flex-wrap: wrap; height: auto; padding-block: 10px; }
+    .nav__sheet { order: 3; position: static; z-index: auto; visibility: visible; transform: none; padding: 0; background: none; }
+    .nav__links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+    .nav__links li { border: 0; }
+    .nav__link .nav__t { height: 44px; font: inherit; letter-spacing: 0; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav *, .nav *::before, .nav *::after { transition-duration: 0.01s !important; animation: none !important; }
+}
+@media (forced-colors: active) {
+  .nav::before, .nav[data-next]::before { background: Canvas; opacity: 1; border-bottom: 1px solid CanvasText; }
+  .nav__cta { border: 1px solid LinkText; }
+  .nav[data-next] .nav__t { background: none; }
+  .ms-pill__icon::before, .ms-pill__icon::after { forced-color-adjust: none; background: ButtonText !important; }
+  .nav__link[aria-current] { text-decoration: underline; }
+}

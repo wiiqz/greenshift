@@ -1,0 +1,20 @@
+/* From studio-web templates/arrow-list: the words, the arrow, the letters. Ours adds a figure to each word.
+   --al-size, the size of the words, is set on the section, because the column is as wide as they need. */
+.al-rows { position: relative; }
+.al-rows ul { list-style: none; }
+.al-pick { display: flex; justify-content: space-between; align-items: baseline; width: 100%; font: 600 var(--al-size) / 1.06 var(--font-display); letter-spacing: -0.045em; white-space: nowrap; text-align: left; }
+.al-letter { display: inline-block; white-space: pre; }
+.al-arrow { position: absolute; left: 0; top: 0; display: flex; align-items: center; width: calc(var(--al-size) * 1.08); height: calc(var(--al-size) * 1.06); opacity: 0; pointer-events: none; }   /* shown once the script has put it at a word */
+.al-arrow svg { width: 80%; overflow: visible; transform: translateY(4%); }
+.al-pick:focus-visible { outline-offset: 2px; border-radius: 6px; }
+@media (hover: hover) { .al li:has([aria-pressed='false']:hover) { opacity: 1 !important; } }   /* the script sets the faded value inline */
+
+/* phone: a four-way switch. The arrow is the thumb. */
+@media (max-width: 767px) {
+  .al-rows { border-radius: 12px; background: var(--color-sunken); }
+  .al-rows ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .al-pick { position: relative; z-index: 1; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 68px; font-size: min(1.375rem, 5.9vw); line-height: 1; letter-spacing: -0.03em; color: color-mix(in srgb, var(--color-on-base) calc(var(--on, 0) * 100%), var(--color-ink)); }
+  .al-name { font: 500 min(0.9375rem, 4vw) / 1.1 var(--font-sans); letter-spacing: 0; }
+  .al-arrow { width: 25%; height: 68px; border-radius: 12px; background: var(--color-base); }
+  .al-arrow svg { display: none; }
+}

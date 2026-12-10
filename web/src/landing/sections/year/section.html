@@ -1,0 +1,27 @@
+<section class="year" id="year" data-section="year" data-tone="light" aria-labelledby="year-title">
+  <div class="year__head">
+    <h2 id="year-title">A year of Texas power, hour by hour</h2>
+    <p class="year__text"><span class="year__wide">Each column is a day and each row is an hour.</span><span class="year__tall">Each row is a day and each column is an hour.</span> The yellow cell is that day’s cleanest hour. On <span data-share>95</span>% of days it started between 8&nbsp;AM and 4&nbsp;PM.</p>
+  </div>
+  <div class="year__element" data-element="I3-23">
+    <div class="year__bar">
+      <div class="year__order" role="group" aria-label="Order the days">
+        <button type="button" data-order="date" aria-pressed="true">By date</button>
+        <button type="button" data-order="helps" aria-pressed="false">By how much waiting helps</button>
+      </div>
+      <p class="year__key"><span class="year__scale">Cleaner <i data-ramp></i> Dirtier</span> <span class="year__best"><i></i> Cleanest hour of the day</span></p>
+    </div>
+    <div class="year__plot">
+      <p class="year__hours" aria-hidden="true"><span style="--at: 0">Midnight</span><span style="--at: 6">6 AM</span><span style="--at: 12">Noon</span><span style="--at: 18">6 PM</span></p>
+      <figure class="mo-fig" tabindex="0" role="application" aria-label="Carbon per hour over a year. Arrow keys move by hour and by day, Page Up and Page Down by 30 days." aria-describedby="year-sum">
+        <canvas class="mo-all" aria-hidden="true"></canvas>
+        <canvas class="mo-line" aria-hidden="true" hidden></canvas>
+        <span class="mo-ring" aria-hidden="true" hidden></span>
+        <div class="mo-card num" aria-live="off" hidden></div>
+      </figure>
+      <p class="year__days num" aria-hidden="true"></p>
+    </div>
+    <p class="sr" id="year-sum"></p>
+  </div>
+  <p class="year__source">Hourly generation from the U.S. Energy Information Administration, Dec&nbsp;9, 2025 to Dec&nbsp;8, 2026, with IPCC lifecycle emission factors.</p>
+</section>

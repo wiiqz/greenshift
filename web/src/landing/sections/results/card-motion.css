@@ -1,0 +1,37 @@
+/* From studio-web templates/card-motion, formations. The scene is the plot: its floor is the axis, and every slip starts from the floor's left end. */
+.cm-f-scene { position: relative; height: var(--pile); }
+.cm-f-deck { list-style: none; position: absolute; inset: 0; }
+.cm-f-card { position: absolute; left: 0; bottom: 0; width: var(--cw); height: var(--ch); will-change: transform; }
+
+/* One replayed job. Everything on it is a share of its own width. */
+.slip { --paper: var(--color-surface); cursor: pointer; }
+.slip__paper { position: relative; height: 100%; padding: calc(var(--cw) * 0.085) calc(var(--cw) * 0.09) 0; border-radius: 2px; color: var(--color-ink);
+  background: var(--slip-image, none) 0 0 / 100% 100%, linear-gradient(var(--paper), var(--paper)) 50% 100% / 96% 96% no-repeat;   /* the picture's torn edge and margins are outside that 96% */
+  filter: drop-shadow(0 -0.5px 0.8px rgb(11 46 58 / 0.3)) drop-shadow(0 4px 5px rgb(11 46 58 / 0.12)); }
+.slip[data-dirtier] .slip__paper { --slip-image: var(--slip-night-image); --paper: var(--night); color: var(--color-on-base); }
+.slip__n { font: 600 max(13px, calc(var(--cw) * 0.27)) / 1 var(--font-display); letter-spacing: -0.045em; white-space: nowrap; }
+.slip__n small { margin-left: 0.18em; font: 500 max(11px, 0.52em) / 1 var(--font-sans); letter-spacing: -0.02em; }
+.slip__on, .slip__at { font-size: max(11px, calc(var(--cw) * 0.15)); line-height: 1.15; white-space: nowrap; }
+.slip__on { margin-top: calc(var(--cw) * 0.03); }
+/* only lines that fit above the slip in front, never half of one */
+.slip:not([data-read], [data-shows='all']) .slip__at, .slip:not([data-read]):is([data-shows='figure'], [data-shows='edge']) .slip__on, .slip[data-shows='edge']:not([data-read]) .slip__n { visibility: hidden; }
+
+/* its day: 24 hours, the one it was submitted in and the one it ran in */
+.slip__day { position: absolute; left: 9%; right: 9%; bottom: calc(var(--cw) * 0.1); height: calc(var(--cw) * 0.16); background: repeating-linear-gradient(90deg, var(--sky) 0 calc(100% / 24 - 1px), transparent 0 calc(100% / 24)) 0 100% / 100% 45% no-repeat; }
+.slip__day i { position: absolute; inset: 0 auto 0 0; width: calc(100% / 24); transform: translateX(calc(var(--in) * 100%)); background: currentColor; }
+.slip__day i + i { transform: translateX(calc(var(--ran) * 100%)); background: var(--color-clean); transition: transform 0.45s var(--ease-out); }
+.slip[data-undecided] .slip__day i + i { visibility: hidden; }   /* nothing has been chosen yet */
+
+/* the one being read */
+.slip[data-read] { z-index: 300 !important; }   /* the script sets the pile's order inline */
+.slip[data-read]::after { content: ''; position: absolute; inset: -5px; border: 3px solid var(--color-ink); border-radius: 6px; }
+.slip:focus-visible { outline: none; }
+.slip:focus-visible::after { border-color: var(--color-base); border-width: 4px; inset: -6px; }
+
+/* phone: the figure, the colour and the day are enough; the line under the chart says the rest */
+@media (max-width: 767px) {
+  .slip__paper { padding-left: calc(var(--cw) * 0.08); }
+  .slip__n small, .slip__on, .slip__at { display: none; }
+  .slip__day { background-image: linear-gradient(var(--sky), var(--sky)); }   /* an hour is 1.5 px here: gaps between them would only flicker */
+  .slip[data-read]::after { inset: -4px; border-width: 2.5px; border-radius: 5px; }
+}
