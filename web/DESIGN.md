@@ -42,6 +42,7 @@ Moments: dragging the deadline and watching the yellow hour jump.
 | Claim | Value | Source |
 |---|---|---|
 | Model error, R², hours, backtest | from `meta.validation` | `data/carbon/metrics.json`, reproducible |
+| Noon 55% wind and solar, 8 PM 64% gas and coal | past 8,760 hours to Dec 9, 2026 | `data/carbon/ercot.csv.gz`, hourly shares averaged |
 | Car emissions | 400 g CO2 per mile | EPA, Greenhouse Gas Emissions from a Typical Passenger Vehicle |
 | Emission factors | per fuel | IPCC AR5 WG3 Annex III, Table A.III.2 |
 | Workstation load | 250 W | Assumption, stated in the UI |

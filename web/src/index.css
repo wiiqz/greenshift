@@ -10,7 +10,7 @@
   --color-surface: #fbfdfc;
   --color-sunken: #e8f1ee;
   --color-rule: #cfdedd;
-  --color-control: #7c949b;
+  --color-control: #71898f;
   --color-ink: #0b2e3a;
   --color-mute: #4c626b;
   --color-base: #00506a;
@@ -21,7 +21,6 @@
   --color-slot-late: #2f7188;
   --color-clean: #ffdd00;
   --color-danger: #a8271f;
-  --color-danger-ground: #fbeceb;
 
   /* 14px x 1.2 */
   --text-*: initial;
@@ -70,6 +69,11 @@
     @apply w-full rounded-control border border-control bg-surface px-3 py-2 transition-colors hover:border-base max-md:min-h-11 max-md:text-prose;
   }
   .field[aria-invalid='true'] { @apply border-danger; }
+  /* Chart beside form; the form drops below when the chart would get under 36rem, at any text size. */
+  .split { @apply flex flex-wrap gap-5; }
+  .split > * { min-width: 0; flex: 1 1 min(21rem, 100%); }
+  .split > :first-child { flex: 999 1 min(36rem, 100%); }
+
   .panel { @apply rounded-panel border border-rule bg-surface; }
 
   .range { @apply h-6 w-full appearance-none rounded-control bg-transparent max-md:h-11; --fill: 50%; }

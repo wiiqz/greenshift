@@ -117,7 +117,7 @@ export function ForecastChart({ slots, plan, deadlineHours, place }: {
           </div>
           <div className="mt-1 h-60 max-md:h-52">
             <ResponsiveContainer>
-              <BarChart data={rows} margin={MARGIN} barCategoryGap={1} syncId="day">
+              <BarChart data={rows} margin={MARGIN} barCategoryGap="14%" syncId="day">
                 <CartesianGrid vertical={false} stroke="#1f6880" />
                 <XAxis {...xAxis} tick={{ fill: '#b5dbe4', fontSize: 12 }} tickFormatter={(i: number) => hour(slots[i]!.timestamp)} minTickGap={0} />
                 <YAxis {...AXIS} domain={[0, top]} ticks={Array.from({ length: top / 100 + 1 }, (_, i) => i * 100)} />

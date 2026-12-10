@@ -43,9 +43,9 @@ export function Sidebar({ view, mode, checking, forecast, onToggleMode }: {
 }) {
   const meta = forecast?.meta
   return (
-    <header className="border-rule md:sticky md:top-0 md:flex md:h-dvh md:w-58 md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:px-4 md:py-5">
+    <header className="border-rule md:sticky md:top-0 md:flex md:h-dvh md:w-[min(14.5rem,30vw)] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:px-4 md:py-5">
       <div className="flex items-center justify-between px-4 pt-3 md:px-2 md:pt-0"><Logo /></div>
-      <nav aria-label="Main" className="mt-3 flex gap-1 border-b border-rule px-2 md:mt-7 md:flex-col md:border-0 md:px-0">
+      <nav aria-label="Main" className="mt-3 flex flex-wrap gap-1 border-b border-rule px-2 md:mt-7 md:flex-col md:border-0 md:px-0">
         {VIEWS.map(({ id, label, icon: Icon }) => (
           <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}
             className="flex min-h-11 flex-1 items-center justify-center gap-2.5 border-b-2 border-transparent px-2 font-medium text-mute transition-colors hover:text-ink aria-[current]:border-base aria-[current]:text-ink md:min-h-9 md:flex-none md:justify-start md:rounded-control md:border-0 md:hover:bg-sunken md:aria-[current]:bg-sunken md:aria-[current]:font-semibold">
@@ -77,7 +77,7 @@ export function ModeButton({ mode, checking, onToggle }: { mode: Mode | null; ch
     <button type="button" onClick={onToggle} disabled={checking} className="btn-quiet w-full justify-start px-2.5 text-label"
       title={mode === 'live' ? 'Switch to sample data' : 'Try to connect to the API'}>
       {mode === 'live' ? <i className="size-2 rounded-full bg-base" /> : <RefreshCw aria-hidden className={`size-3.5 ${checking ? 'animate-spin' : ''}`} />}
-      {mode === 'live' ? 'Live API' : checking ? 'Connecting' : 'Sample data: reconnect'}
+      {mode === 'live' ? 'Live API' : checking ? 'Connecting' : 'Reconnect to the API'}
     </button>
   )
 }

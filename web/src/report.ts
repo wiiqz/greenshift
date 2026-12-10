@@ -1,5 +1,5 @@
 import type { Mode } from './api/client'
-import { calendarDate, grams, percent, wattHours, whole } from './format'
+import { utcDate, grams, percent, wattHours, whole } from './format'
 import type { ForecastResponse, ImpactSummary, Job } from './types'
 
 export interface Section { title: string; body: string[] }
@@ -10,7 +10,7 @@ export function sections(forecast: ForecastResponse): Section[] {
   const day = v?.backtest['24h']
   return [
     { title: 'Problem', body: [
-      'A computer job causes a different amount of CO₂e depending on when it runs. On the Texas grid the same kilowatt-hour can come mostly from wind and solar at noon and mostly from gas and coal that evening.',
+      'The same computer job causes more or less CO₂e depending on when it runs. Over the past year, wind and solar made 55% of the power on the Texas grid (ERCOT) between noon and 1 PM. Between 8 and 9 PM, gas and coal made 64%.',
       'Training runs, video encodes, backups and test suites often don’t need to finish right away, but nobody checks the grid before pressing Enter.',
     ] },
     { title: 'Who it’s for', body: [
@@ -21,7 +21,7 @@ export function sections(forecast: ForecastResponse): Section[] {
       ...(v ? [`The forecast is a gradient-boosted tree model trained on ${whole(v.train.hours)} hours of real generation data and day-ahead weather forecasts at eight sites: wind farms, solar farms and cities. On ${whole(v.test.hours)} later hours it had never seen, its average error was ${whole(v.mae)} g CO₂e per kWh (R² ${v.r2.toFixed(2)}), against ${whole(v.mae_same_hour_yesterday)} g for assuming today repeats yesterday.`] : []),
     ] },
     { title: 'Expected environmental benefit', body: day && v ? [
-      `In a backtest from ${calendarDate(v.test.from)} to ${calendarDate(v.test.to)}, one-hour jobs with a 24-hour deadline caused ${percent(day.percent_saved)} less CO₂e than the same jobs started right away. Perfect foresight would have reached ${percent(day.percent_saved_with_perfect_foresight)}. With an 8-hour deadline the cut was ${percent(v.backtest['8h'].percent_saved)}.`,
+      `In a backtest from ${utcDate(v.test.from)} to ${utcDate(v.test.to)}, one-hour jobs with a 24-hour deadline caused ${percent(day.percent_saved)} less CO₂e than the same jobs started right away. Perfect foresight would have reached ${percent(day.percent_saved_with_perfect_foresight)}. With an 8-hour deadline the cut was ${percent(v.backtest['8h'].percent_saved)}.`,
       'These figures are scored with the power plants that actually ran, not with our own forecast.',
     ] : ['The measured benefit is unavailable while the real-data model is offline.'] },
     { title: 'Tools and data', body: [

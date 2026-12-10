@@ -72,7 +72,7 @@ export function JobForm({ plan, best, deadlineHours, onDeadline, onSubmit, sampl
           {best.percent - plan.percent >= 3 ? (
             <p>
               If it can wait until {when(best.end)}, the cut grows to {whole(best.percent)}%.{' '}
-              <button type="button" className="font-semibold text-base underline underline-offset-2 hover:text-ink" onClick={() => onDeadline(hoursForBest)}>
+              <button type="button" className="relative font-semibold text-base before:absolute before:-inset-x-2 before:-inset-y-3.5 underline underline-offset-2 hover:text-ink" onClick={() => onDeadline(hoursForBest)}>
                 Use {hoursForBest} hours
               </button>
             </p>
@@ -127,11 +127,11 @@ export function JobTable({ jobs, error }: { jobs: Job[] | null; error: string })
           <p className="max-w-[52ch] text-mute">Nothing scheduled yet. Pick a command above and schedule it. Its energy use, output and avoided <Co2e /> will show up here.</p>
         </div>
       ) : (
-        <div role="region" aria-labelledby="jobs" tabIndex={0} className="overflow-x-auto">
+        <div role="region" aria-labelledby="jobs" tabIndex={0} className="relative overflow-x-auto">
           <table className="num w-full">
             <thead className="border-b border-rule text-left text-label text-mute">
               <tr>
-                <th scope="col" className={`${cell} font-medium`}>Status</th>
+                <th scope="col" className={`${cell} font-medium`}><span className="max-sm:sr-only">Status</span></th>
                 <th scope="col" className={`${cell} font-medium`}>Command</th>
                 <th scope="col" className={`${cell} font-medium max-lg:hidden`}>Clean hour</th>
                 <th scope="col" className={`${cell} text-right font-medium max-lg:hidden`}>Energy</th>
@@ -150,7 +150,7 @@ export function JobTable({ jobs, error }: { jobs: Job[] | null; error: string })
                     <tr className="border-b border-rule transition-colors duration-75 last:border-0 hover:bg-sunken/60">
                       <td className={cell}>
                         <span className={`flex items-center gap-1.5 font-medium ${tone}`}>
-                          <Icon aria-hidden className={`size-4 shrink-0 ${job.status === 'RUNNING' ? 'animate-spin' : ''}`} />{label}
+                          <Icon aria-hidden className={`size-4 shrink-0 ${job.status === 'RUNNING' ? 'animate-spin' : ''}`} /><span className="max-sm:sr-only">{label}</span>
                         </span>
                       </td>
                       <td className={`${cell} w-full max-w-0 truncate font-mono text-label`} title={job.command}>{job.command}</td>

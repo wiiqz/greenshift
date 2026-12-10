@@ -5,11 +5,14 @@ const hourOnly = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hour: 'numer
 const day = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, weekday: 'short' })
 const date = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, month: 'short', day: 'numeric', year: 'numeric' })
 
+const utc = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
+
 const toDate = (t: string | Date) => (typeof t === 'string' ? new Date(t) : t)
 
 export const time = (t: string | Date) => clock.format(toDate(t))
 export const hour = (t: string | Date) => hourOnly.format(toDate(t))
-export const calendarDate = (t: string | Date) => date.format(toDate(t))
+/** For the validation period, whose boundaries are set in UTC. */
+export const utcDate = (t: string) => utc.format(new Date(t))
 
 /** "12:15 PM", or "Fri 12:15 PM" when it isn't today in Texas. */
 export function when(t: string | Date, now = new Date()) {

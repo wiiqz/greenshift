@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { calendarDate, grams, percent, time, wattHours, when, whole } from '../format'
+import { utcDate, grams, percent, time, wattHours, when, whole } from '../format'
 import type { Deadline, Job, Validation } from '../types'
 import { Co2e, Range } from './ui'
 
@@ -36,15 +36,15 @@ function BacktestPanel({ v }: { v: Validation }) {
   const scale = 30
   return (
     <section aria-labelledby="backtest">
-      <h2 id="backtest" className="num max-w-[32ch] text-headline font-semibold">
+      <h2 id="backtest" className="max-w-[32ch] text-display font-semibold">
         Jobs that could wait a day caused {percent(day.percent_saved)} less <Co2e />
       </h2>
       <p className="num mt-2 max-w-[68ch] text-prose text-mute">
-        We replayed {calendarDate(v.test.from)} to {calendarDate(v.test.to)}, months the model never trained on. A one-hour job was
+        We replayed {utcDate(v.test.from)} to {utcDate(v.test.to)}, months the model never trained on. A one-hour job was
         submitted every hour, the model picked its start from day-ahead weather forecasts, and we scored that pick with
         the power plants that actually ran.
       </p>
-      <div role="region" aria-labelledby="backtest" tabIndex={0} className="panel mt-5 overflow-x-auto">
+      <div role="region" aria-labelledby="backtest" tabIndex={0} className="panel relative mt-5 overflow-x-auto">
         <table className="num w-full">
           <thead className="border-b border-rule text-left text-label text-mute">
             <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium [&>th:first-child]:pl-5 [&>th:last-child]:pr-5">
@@ -100,7 +100,7 @@ function ScaleSimulator({ v }: { v: Validation }) {
   const saved = kwh * (b.run_now_gco2_kwh - b.scheduled_gco2_kwh)
   const [value, unit] = grams(saved)
   return (
-    <section aria-labelledby="scale" className="panel grid lg:grid-cols-2">
+    <section aria-labelledby="scale" className="panel grid grid-cols-1 lg:grid-cols-2">
       <div className="space-y-5 p-5 max-md:p-4">
         <h2 id="scale" className="text-title font-semibold">What a lab would save in a year</h2>
         <Range id="machines" label="Machines" value={machines} min={1} max={500} shown={whole(machines)} onChange={setMachines} />
@@ -118,7 +118,7 @@ function ScaleSimulator({ v }: { v: Validation }) {
         </fieldset>
       </div>
       <div className="num flex flex-col justify-center border-rule p-5 max-lg:border-t max-md:p-4 lg:border-l">
-        <p className="text-display font-semibold">{value} {unit} <Co2e /></p>
+        <p className="text-display font-semibold wrap-anywhere">{value} {unit} <Co2e /></p>
         <p className="mt-1 text-prose">
           avoided a year, about the same as {whole(saved / CAR_G_PER_MILE)} miles in an average car.
         </p>
@@ -143,7 +143,7 @@ function Receipts({ jobs, onSchedule }: { jobs: Job[] | null; onSchedule: () => 
           <button type="button" className="btn-quiet mt-3" onClick={onSchedule}>Schedule a job</button>
         </div>
       ) : (
-        <ul className="mt-3 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <ul className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {done.slice(0, 12).map((job) => <Receipt key={job.id} job={job} />)}
         </ul>
       )}

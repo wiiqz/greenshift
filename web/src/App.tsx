@@ -161,7 +161,7 @@ export function App() {
               {unavailable ?? (forecast && plan && best ? (
                 <>
                   <Kpis forecast={forecast} bestStart={best.start} bestValue={best.then} now={plan.now} summary={summary} jobs={jobs} />
-                  <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
+                  <div className="split mt-5">
                     <Suspense fallback={<div className="h-[33rem] rounded-panel bg-sunken" />}>
                       <ForecastChart slots={forecast.slots} plan={plan} deadlineHours={deadlineHours} place={place.name} />
                     </Suspense>
@@ -196,7 +196,7 @@ function Kpis({ forecast, bestStart, bestValue, now, summary, jobs }: {
   const [saved, unit] = grams(summary?.saved_gco2_total ?? 0)
   const items: [label: ReactNode, value: string, unit: ReactNode, note: ReactNode][] = [
     ['Grid now', whole(now), 'g/kWh', `Cleaner than ${whole(forecast.slots[0]!.renewable_score)}% of the past year`],
-    ['Cleanest hour, next 24 h', whole(bestValue), 'g/kWh', when(bestStart)],
+    ['Cleanest hour ahead', whole(bestValue), 'g/kWh', when(bestStart)],
     [<><Co2e /> avoided</>, saved, unit, projected ? 'Includes projected demo savings' : 'Across finished jobs'],
     ['Jobs finished', whole(summary?.completed_jobs ?? 0), '', waiting ? `${waiting} waiting for a clean hour` : 'None waiting'],
   ]
@@ -217,7 +217,7 @@ function ScheduleSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading the forecast">
       <div className="h-[7.4rem] border-y border-rule max-lg:h-52" />
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="split mt-5">
         <div className="h-[33rem] rounded-panel bg-sunken" />
         <div className="h-[33rem] rounded-panel bg-sunken" />
       </div>
