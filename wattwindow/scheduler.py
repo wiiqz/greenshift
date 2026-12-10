@@ -113,6 +113,7 @@ def compute_impact(actual_wh: float, baseline_gco2_kwh: float, scheduled_gco2_kw
 def schedule_job(command: str, deadline_iso: str, lat: float, lon: float,
                  now: datetime | None = None, fast_forward: bool = False) -> dict[str, Any]:
     """Forecast, choose the clean window and persist a QUEUED job."""
+    config.refuse_in_public_mode()
     command = command.strip()
     if not command:
         raise ValueError("command must not be empty")
@@ -150,6 +151,7 @@ def execute_job(job_id: str, simulated_wait_sec: float = 0.0,
     A non-demo job that starts more than ``LATE_GRACE`` after its planned start still runs, but
     it is accounted at the run-now intensity (no saving) and its output says why.
     """
+    config.refuse_in_public_mode()  # before claiming: a public demo never runs anything
     if not db.claim_job(job_id):
         return db.get_job(job_id)
     job = db.get_job(job_id)
@@ -198,6 +200,7 @@ def schedule_and_maybe_run(command: str, deadline_iso: str, lat: float = config.
     In fast-forward mode the job physically runs now, but its emissions are accounted at the
     forecast intensity of the chosen clean window (that is the counterfactual being demoed).
     """
+    config.refuse_in_public_mode()
     job = schedule_job(command, deadline_iso, lat, lon, fast_forward=fast_forward)
     if not fast_forward:
         return job
@@ -222,6 +225,7 @@ class JobWorker:
         return self._thread is not None and self._thread.is_alive()
 
     def start(self) -> None:
+        config.refuse_in_public_mode()
         if self.alive:
             return
         self._stop.clear()
@@ -234,6 +238,7 @@ class JobWorker:
             self._thread.join(timeout=timeout)
 
     def run_due_jobs_once(self, now: datetime | None = None) -> list[str]:
+        config.refuse_in_public_mode()
         started = []
         for job in db.due_jobs(iso_z(now or utc_now())):
             with self._lock:

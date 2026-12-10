@@ -18,6 +18,8 @@ WattWindow only delays a job when the forecast says the later hour is at least 1
 
 The model keeps learning. Every day the API downloads the newest grid hours from EIA and the Open-Meteo forecasts made for them, then retrains (`wattwindow refresh` does it by hand). Once EIA publishes the hours a job ran in, its receipt is checked against what the grid really burned.
 
+**Try it live:** [wattwindow-one.vercel.app](https://wattwindow-one.vercel.app) (dashboard at [/app/](https://wattwindow-one.vercel.app/app/)). It uses the hosted API at [wattwindow-api.vercel.app](https://wattwindow-api.vercel.app/api/health), which forecasts from live Open-Meteo weather. The hosted copy is read-only: it never runs commands, so to schedule real jobs, run WattWindow on your own machine (below).
+
 ## Run it
 You need Python 3.11 or newer and Node 22.12 or newer. No API keys.
 

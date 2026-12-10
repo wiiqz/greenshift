@@ -167,7 +167,11 @@ def normalise_command(command: str) -> str:
 
 def run_with_telemetry(command: str, on_line: Callable[[str], None] | None = None,
                        cwd: str | None = None) -> TelemetryResult:
-    """Run ``command`` through the shell while measuring power. Never raises for a bad command."""
+    """Run ``command`` through the shell while measuring power. Never raises for a bad command.
+
+    Raises ``config.PublicModeError`` (before touching the shell) when public mode is on.
+    """
+    config.refuse_in_public_mode()
     env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
     output: list[str] = []
     returncode = -1

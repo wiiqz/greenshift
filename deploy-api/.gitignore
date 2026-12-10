@@ -1,0 +1,7 @@
+# Copied from the repo root by sync.sh before each deploy
+wattwindow/
+data/
+.vercel
+__pycache__/
+
+.vercel

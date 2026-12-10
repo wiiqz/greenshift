@@ -81,8 +81,32 @@ def get_meteomatics_credentials() -> tuple[str, str] | None:
     return user, password
 
 
+# --- Public (read-only) demo mode ----------------------------------------------------------------
+# WATTWINDOW_PUBLIC=1 turns the API into a read-only demo: POST /api/jobs answers 403, the job
+# worker and the data refresher never start, and nothing in the scheduler will run a command.
+PUBLIC_CORS_ORIGINS = ("https://wattwindow-one.vercel.app",)
+PUBLIC_MODE_MESSAGE = ("This public demo does not run commands. "
+                       "Install WattWindow to schedule real jobs.")
+
+
+def is_public_mode() -> bool:
+    return os.getenv("WATTWINDOW_PUBLIC", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+class PublicModeError(PermissionError):
+    """Raised by any code path that would run a command while public mode is on."""
+
+    def __init__(self, message: str = PUBLIC_MODE_MESSAGE):
+        super().__init__(message)
+
+
+def refuse_in_public_mode() -> None:
+    if is_public_mode():
+        raise PublicModeError()
+
+
 def get_cors_origins() -> list[str]:
     raw = os.getenv("WATTWINDOW_CORS_ORIGINS", "").strip()
     if not raw:
-        return list(DEFAULT_CORS_ORIGINS)
+        return list(PUBLIC_CORS_ORIGINS if is_public_mode() else DEFAULT_CORS_ORIGINS)
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
