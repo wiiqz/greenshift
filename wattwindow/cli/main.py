@@ -26,7 +26,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .. import __version__, config, db, ml_forecaster, scheduler
-from ..meteomatics import DATA_SOURCE_LIVE, iso_z, parse_iso, utc_now
+from ..meteomatics import DATA_SOURCE_LIVE, DATA_SOURCE_OPEN_METEO, iso_z, parse_iso, utc_now
 
 for _stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252
     try:
@@ -91,6 +91,8 @@ def fmt_local(iso: str | None) -> str:
 def source_label(data_source: str | None) -> Text:
     if data_source == DATA_SOURCE_LIVE:
         return Text("LIVE METEOMATICS", style="bold green")
+    if data_source == DATA_SOURCE_OPEN_METEO:
+        return Text("LIVE OPEN-METEO", style="bold green")
     return Text("CACHED ERCOT PROFILE", style="bold yellow")
 
 

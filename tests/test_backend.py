@@ -28,6 +28,7 @@ def isolated_env(tmp_path, model_dir, monkeypatch):
     monkeypatch.setenv("WATTWINDOW_MODEL_DIR", str(model_dir))
     monkeypatch.setenv("METEOMATICS_USER", "")
     monkeypatch.setenv("METEOMATICS_PASS", "")
+    monkeypatch.setenv("WATTWINDOW_DISABLE_OPEN_METEO", "1")  # keep tests offline and deterministic
     monkeypatch.setattr(scheduler, "FAST_FORWARD_WAIT_SEC", 0.05)
     meteomatics.clear_cache()
     yield
@@ -66,6 +67,50 @@ def test_fallback_on_http_error(monkeypatch):
     fc = meteomatics.get_weather_forecast(29.69, -95.88)
     assert fc["data_source"] == "cached_ercot_profile"
     assert "HTTP 401" in fc["fallback_reason"]
+
+
+def test_open_meteo_source_and_interpolation(monkeypatch):
+    start = datetime(2026, 12, 10, 5, 30, tzinfo=timezone.utc)
+    t0 = datetime(2026, 12, 10, 0, 0, tzinfo=timezone.utc)
+    m15 = [t0 + timedelta(minutes=15 * i) for i in range(288)]
+    hours = [t0 + timedelta(hours=i) for i in range(72)]
+    payload = {
+        "minutely_15": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in m15],
+                        "shortwave_radiation": [100.0] * 288, "temperature_2m": [20.0] * 288},
+        "hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in hours],
+                   "wind_speed_100m": [float(i) for i in range(72)]},
+    }
+
+    class Resp:
+        status_code = 200
+
+        def json(self):
+            return payload
+
+    monkeypatch.setenv("WATTWINDOW_DISABLE_OPEN_METEO", "")
+    monkeypatch.setattr(meteomatics.requests, "get", lambda *a, **k: Resp())
+    fc = meteomatics.get_weather_forecast(29.69, -95.88, now=start)
+    assert fc["data_source"] == "live_open_meteo"
+    assert "credentials not set" in fc["fallback_reason"]
+    assert len(fc["slots"]) == 96
+    first = fc["slots"][0]
+    assert first["timestamp"] == "2026-12-10T05:30:00Z"
+    assert first["wind_speed_100m_ms"] == 5.5  # halfway between 05:00 (5.0) and 06:00 (6.0)
+    assert first["global_rad_w"] == 100.0 and first["temp_2m_c"] == 20.0
+
+
+def test_all_live_sources_failing_falls_back(monkeypatch):
+    monkeypatch.setenv("METEOMATICS_USER", "u")
+    monkeypatch.setenv("METEOMATICS_PASS", "p")
+    monkeypatch.setenv("WATTWINDOW_DISABLE_OPEN_METEO", "")
+
+    def boom(*a, **k):
+        raise meteomatics.requests.ConnectionError("offline")
+
+    monkeypatch.setattr(meteomatics.requests, "get", boom)
+    fc = meteomatics.get_weather_forecast(29.69, -95.88)
+    assert fc["data_source"] == "cached_ercot_profile"
+    assert "Meteomatics" in fc["fallback_reason"] and "Open-Meteo" in fc["fallback_reason"]
 
 
 def test_live_payload_parsing(monkeypatch):
