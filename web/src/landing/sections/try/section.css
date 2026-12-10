@@ -1,0 +1,92 @@
+@import './time-scrubber.css';
+
+.try {
+  --try-big: min(21vw, 7rem);
+  --plot: clamp(150px, 22svh, 220px);
+  --edges: linear-gradient(90deg, transparent, black var(--pad), black calc(100% - var(--pad)), transparent);
+  position: relative; padding: min(var(--gap-section), 14svh) 0 var(--gap-section); background: var(--color-base); color: var(--color-on-base); overflow: clip;
+}
+.try :focus-visible { outline-color: var(--color-on-base); }   /* yellow is the clean hour only */
+.try__head, .try__source { padding-inline: var(--pad); }
+.try__lead { margin-top: 20px; max-width: 25rem; font-size: var(--t-lead); line-height: 1.42; }
+.try__label { font: 500 var(--t-lead) / 1.3 var(--font-sans); color: var(--color-on-base-mute); }
+
+.try__tool { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 48px; padding-inline: var(--pad); user-select: none; -webkit-user-select: none; }
+.try__tool .hf-ts-read { margin-top: 0.13em; margin-left: -0.04em; }
+.hf-ts-ruler, .try__strip { margin-inline: calc(var(--pad) * -1); }
+.hf-ts-ruler { margin-top: 10px; }
+
+/* how long it may wait */
+.try__wait { margin-top: 22px; min-width: 0; }
+.try__options { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; padding: 4px; border-radius: 12px; background: var(--night); }
+.try__options::before { content: ''; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 4); border-radius: 9px; background: var(--color-on-base); transform: translateX(calc(var(--i, 3) * 100%)); transition: transform 320ms var(--ease-out); }
+.try__options:has(label:nth-child(1) :checked) { --i: 0; }
+.try__options:has(label:nth-child(2) :checked) { --i: 1; }
+.try__options:has(label:nth-child(3) :checked) { --i: 2; }
+.try__options label { position: relative; display: grid; place-items: center; height: 48px; border-radius: 9px; font-size: min(1.0625rem, 4.6vw); font-weight: 500; white-space: nowrap; color: var(--color-on-base-mute); cursor: pointer; transition: color 160ms; }
+.try__options label:hover { color: var(--color-on-base); }
+.try__options label:has(:checked) { color: var(--color-ink); }
+.try__options label:has(:focus-visible) { outline: 2px solid var(--color-on-base); outline-offset: 6px; }
+.try__options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+
+/* the answer: its box never changes size, so nothing below it moves */
+.try__answer { margin-top: 26px; }
+.try__tool:not([data-ready]) .try__answer { visibility: hidden; }
+.try__tool[data-moving] .try__answer :is(.hf-ts-strip, .hf-ts-col) { transition: none; animation: none; }   /* under the hand, at once */
+.try__less { margin-top: 12px; min-height: 2.7em; max-width: 24ch; font-size: clamp(1.25rem, 1.75vw, 1.625rem); line-height: 1.35; text-wrap: balance; }
+.try__less b { font-weight: 700; }
+.try__away { display: none; font-size: min(1em, 20vw); line-height: var(--try-big); }
+.try__tool[data-now] :is([data-start], [data-less]), .try__tool:not([data-now]) [data-best] { display: none; }
+.try__tool[data-now] .try__away { display: block; }
+[data-start], [data-press] { display: flex; }
+
+/* the strip: a day of quarter hours from the pressed time */
+.try__strip { position: relative; margin-top: 12px; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.try__unit { padding: 0 var(--pad) 8px; font-size: var(--t-small); line-height: 1.3; text-align: right; color: var(--color-on-base-mute); }
+.try__plot { position: relative; height: var(--plot); overflow: hidden; border-top: 1px solid var(--color-slot-late); }
+.try__bars { position: absolute; inset: 0; will-change: transform; }
+.try__bars i { position: absolute; left: 0.5px; top: 0; width: calc(var(--pitch) - max(1px, var(--pitch) * 0.2)); height: 100%; border-top: 2px solid var(--color-slot); border-radius: min(3px, var(--pitch) * 0.2) min(3px, var(--pitch) * 0.2) 0 0; background: var(--color-slot); transition: background-color 200ms, border-color 200ms; }
+.try__tool[data-moving] .try__bars i { transition: none; }   /* the bright hours keep up with the hand */
+.try__bars [data-state='late'] { background: var(--color-slot-late); }
+.try__bars [data-on] { background: var(--color-on-base); border-color: var(--color-on-base); transition: none; }
+.try__bars [data-state='clean'] { background: var(--color-clean); border-color: var(--color-clean); }
+.try__due { position: absolute; left: -1px; bottom: 30px; width: 2px; height: calc(var(--plot) + 1px); background: var(--color-on-base-mute); pointer-events: none; transition: transform 320ms var(--ease-out); }
+.try__axis { position: relative; height: 30px; overflow: hidden; -webkit-mask-image: var(--edges); mask-image: var(--edges); }
+.try__axis .hf-ts-hour { top: 12px; }
+.try__strip::before { content: ''; position: absolute; left: calc(var(--pad) - 2px); bottom: 30px; width: 3px; height: calc(var(--plot) + 1px); border-radius: 2px; background: var(--color-on-base); z-index: 1; }
+.try__read { position: absolute; left: 0; top: 0; z-index: 2; padding: 7px 12px; border-radius: 8px; background: var(--color-surface); color: var(--color-ink); font-size: var(--t-small); line-height: 1.3; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 160ms; }
+.try__read b { font-weight: 600; margin-right: 0.6em; }
+.try__read[data-on] { opacity: 1; }
+
+/* both sliders run edge to edge, so their focus ring is drawn inside the page margin */
+.try :is(.hf-ts-ruler, .try__strip):focus-visible { outline: none; }
+:is(.hf-ts-ruler, .try__strip)::after { content: ''; position: absolute; inset: 0 calc(var(--pad) - 10px); border-radius: 10px; pointer-events: none; }
+:is(.hf-ts-ruler, .try__strip):focus-visible::after { outline: 2px solid var(--color-on-base); }
+
+.try__source { margin-top: 28px; font-size: var(--t-small); line-height: 1.45; color: var(--color-on-base-mute); }
+
+@media (max-width: 899px) { .try__bars [data-state='clean'] { width: calc(var(--pitch) + 0.5px); border-radius: 0; } }   /* thin bars: the hour reads as one block */
+
+@media (min-width: 900px) and (max-width: 1099px) { .try__away { font-size: 0.9em; } }
+
+/* one instrument: the bars stand on the ruler, and the mark runs from the time down to it */
+@media (min-width: 900px) {
+  .try { --try-big: clamp(4rem, 7.4vw, 9rem); --plot: clamp(130px, 40svh - 155px, 340px); }
+  .try__head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); gap: 40px; align-items: end; }
+  .try__lead { margin: 0 0 0.4em; }
+  .try__tool { grid-template: 'press wait answer' auto 'strip strip strip' auto 'ruler ruler ruler' auto / minmax(0, 1.05fr) minmax(19rem, 1fr) minmax(0, 1.4fr); column-gap: clamp(24px, 3.4vw, 56px); margin-top: clamp(40px, 3.6vw, 64px); }
+  .try__press { grid-area: press; }
+  .try__wait { grid-area: wait; margin-top: 0; }
+  .try__answer { grid-area: answer; margin-top: 0; }
+  .try__options { margin-top: calc(var(--try-big) * 0.63 - 28px); }
+  .try__options label { font-size: clamp(0.9375rem, 1.35vw, 1.0625rem); }
+  .try__strip { grid-area: strip; margin-top: 8px; cursor: grab; }
+  [data-moving] .try__strip { cursor: grabbing; }
+  .hf-ts-ruler { grid-area: ruler; margin-top: 0; }
+  .hf-ts-track { -webkit-mask-image: var(--edges); mask-image: var(--edges); }
+  .hf-ts-mark { top: calc(var(--plot) * -1 - 64px); height: calc(var(--plot) + 64px + 38px); }
+  .try__axis, .try__strip::before { display: none; }
+  .try__due { bottom: 0; }
+}
+
+:root[data-motion='paused'] :is(.try__due, .try__bars i), :root[data-motion='paused'] .try__options::before { transition: none; }

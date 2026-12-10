@@ -1,0 +1,23 @@
+/* Wake slider, from studio-web templates/handfeel (port of Bencho's "Wake slider", MIT, (c) 2026 Lorenzo Cabra; see
+   web/public/LICENSE-bencho.txt). Ours: the bars stand on the section's floor, run its whole width and rise from the foot;
+   the ones past the value lie at half height, so the value is also a shape. */
+.hf-wk { --bar: 6px; --rest: clamp(100px, 11.6vw, 216px); --flag: clamp(1.5rem, 2.5vw, 2.75rem); --wk-off: color-mix(in oklab, var(--color-base) 27%, var(--color-sunken)); color: var(--color-ink); }
+.hf-wk-track { position: relative; height: calc(var(--rest) * 2 + var(--flag) * 1.45 + 8px); /* twice the rest height, so a wake never reaches the words */
+  cursor: ew-resize; touch-action: pan-y; /* vertical swipes still scroll the page on a phone */
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.hf-wk-bars { position: absolute; inset: auto 0 0; height: var(--rest); display: flex; align-items: flex-end; justify-content: space-between; }
+.hf-wk-bars:empty { /* the same picture before the script runs */
+  background: linear-gradient(90deg, var(--color-base) calc(var(--at) * 100%), var(--wk-off) 0); mask: repeating-linear-gradient(90deg, #000 0 var(--bar), #0000 0 13px); }
+.hf-wk-bar { --e: 0; flex: none; width: var(--bar); height: 100%; border-radius: 2px 2px 0 0; transform-origin: 50% 100%; scale: 1 0.5; background: var(--wk-off); forced-color-adjust: none; transition: background-color 160ms var(--ease-out), scale 260ms var(--ease-out); }
+.hf-wk-bar[data-on] { scale: none; background: color-mix(in oklab, var(--sky) min(82%, calc(var(--e) * 110%)), var(--color-base)); }
+
+/* the value stands on a pole and stays under the hand; near the right edge the words stop and the pole goes on */
+.hf-wk-value { position: absolute; inset: 0; display: flex; align-items: flex-start; font: 600 var(--flag) / 1.2 var(--font-display); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.025em; white-space: nowrap; pointer-events: none; }
+.hf-wk-value::before { content: ''; flex: 0 1 calc(var(--at) * 100%); }
+.hf-wk-value::after { content: ''; position: absolute; inset: calc(var(--flag) * 1.45) auto 0 calc(var(--at) * (100% - 3px)); width: 3px; background: var(--color-ink); }
+.hf-wk-value span { flex: none; border-radius: 4px; }
+.hf-wk-track:focus-visible { outline: none; }
+.hf-wk-track:focus-visible .hf-wk-value span { outline: 2px solid var(--color-base); outline-offset: 4px; }
+@media (max-width: 767px) { .hf-wk { --bar: 4px; } }
+@media (prefers-reduced-motion: reduce) { .hf-wk-bar { transition: none; } }
+:root[data-motion='paused'] .hf-wk-bar { transition: none; }

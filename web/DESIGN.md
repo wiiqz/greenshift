@@ -5,8 +5,6 @@ Two pages: the landing page at `/` (Persuade) and the dashboard at `/app/` (Oper
 
 **Reading this as:** a launch page for students and researchers whose compute can wait, with a bright, physical language, leaning on one picture: a window.
 **The one idea:** the name is the interface. The window in the word lets the light fall on the cleanest hour.
-Intensity: Required plan, above its range (an Operate product's marketing page; William asked for at least 10 elements).
-
 ## Hero spec
 - **Message:** WattWindow holds your work until the Texas grid is at its cleanest, then starts it before your deadline.
 - **Type-led.** "Wait for the window" at 12.4vw. The second o opens to 1.85 em and fills yellow, and a yellow shaft falls from it onto 12:15 PM.
@@ -14,25 +12,26 @@ Intensity: Required plan, above its range (an Operate product's marketing page; 
 - **Onset:** the light rises in 1.2 s while the o opens. `train.py` slides from midnight to the clean hour. Nothing blocks the button or the scroll.
 - **Still:** reduced motion shows the last frame.
 
-## Element plan (landing, `/`)
-| Page | Element | Kind | Loud | Why |
-|---|---|---|---|---|
-| / | `gm-light` ★ | material | loud | The day's forecast as light through slats |
-| / | `I7-C2` | type | with the hero | The o of "window" is the window |
-| / | `I4-C10` | hover | medium | The button turns to say what happens next |
-| / | `MO-06` | nav | medium | The bar takes the tone of the hour it is over: night or day |
-| / | `I7-B9` | type | quiet | The footprint of a job fills in as you read, like a day passing |
-| / | `I3-23` | index | loud | A year of hours, one cell each; the noon sun draws a yellow line through it |
-| / | `time-scrubber` | detail | medium | The visitor turns the clock and presses run once |
-| / | `ui-morph` | section | loud | One job is one shape: button, wait, run, receipt |
-| / | `I4-S2` | section | quiet | The meter readings build up in the order you read them |
-| / | `wake-slider` | detail | medium | A lab's machines as a row of meter bars |
-| / | `E61` | section | quiet | Straight answers, limits included |
-| / | `I6-A2` | section | medium | The horizon levels out: night ends, the window opens |
-| / | `pt-vt` | transition | medium | A blind lifts from the landing page to the dashboard |
-| / | `I3-08` | detail | quiet | One switch stops everything that moves by itself |
+## Element plan
+Intensity: Required plan (a dashboard's marketing page), above its 4 to 8 because William asked for at least 10
+Moments: home: gm-light, I3-23
 
-Moments: the hero's light, and the year's yellow line.
+| Element | Page / section | Template | Why it is earned here | Phone · reduced motion |
+|---|---|---|---|---|
+| ★ gm-light | home / hero | templates/gradient-map | the forecast as light through a window's slats | lower light, same day · last frame; no WebGL: the ramp as a CSS gradient |
+| I7-C2 | home / hero | templates/replicas/I7-C2 | the o of "window" is the window | three lines, o opens to the margin · open from the start |
+| I4-C10 | home / hero and close | templates/hover-kit | the button turns to say what happens next: set a deadline | first tap follows the link · faces swap |
+| MO-06 | home / nav | templates/replicas/MO | the bar takes the tone of the hour it is over, night or day | menu sheet · instant |
+| I7-B9 | home / statement | templates/replicas/I7-B9 | a job's footprint fills in as the day passes | full width · all ink |
+| I3-23 | home / year | templates/record-mosaic | a year of hours, one cell each; the noon sun draws a yellow line | turned: hours across, days down · drawn at once |
+| time-scrubber | home / try | templates/handfeel/elements/time-scrubber | the clock you turn to the moment you press run | ruler centred, strip below · no coast |
+| ui-morph | home / job | templates/ui-morph | one job is one shape: button, wait, run, receipt | stage sticks on top · a strip of stills |
+| I4-S2 | home / results | templates/enter-kinds | meter readings appear in the order you read them | rows stack · all there at once |
+| wake-slider | home / lab | templates/handfeel/elements/wake-slider | a lab's machines as a row of meter bars | fewer bars · value only, no wake |
+| E61 | home / questions | templates/reading/questions.html | straight answers about the grid, limits included | accordion · no slide |
+| I6-A2 | home / close | templates/replicas/I6-A2 | the Gulf sky: night levels out and the window opens | steeper curve · last frame |
+| pt-vt | all / page change | templates/page-transitions/view-transitions | a window blind lifts from one page to the other | same · plain load |
+| I3-08 | home / nav | templates/visitor-controls | one switch for everything that moves by itself, like a breaker | in the menu · starts paused |
 
 ## Wireframe (one loud thing per view)
 ```

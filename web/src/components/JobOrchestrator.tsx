@@ -1,9 +1,11 @@
 import { Check, ChevronDown, Clock, LoaderCircle, X } from 'lucide-react'
-import { Fragment, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { grams, percent, time, wattHours, when, whole } from '../format'
 import type { Job } from '../types'
 import type { Plan } from '../window'
-import { Co2e, Range } from './ui'
+import { GhostText } from './GhostText'
+import { LiqToggle } from './LiqToggle'
+import { Co2e, Range, Roll, Swap } from './ui'
 
 const PRESETS = [
   { name: 'Model training', command: 'python examples/sample_workload.py' },
@@ -11,7 +13,9 @@ const PRESETS = [
   { name: 'Test suite', command: 'python -m pytest -q' },
 ]
 
-export function JobForm({ plan, best, deadlineHours, onDeadline, onSubmit, sample }: {
+export function JobForm({ recent, plan, best, deadlineHours, onDeadline, onSubmit, sample }: {
+  /** Commands already in the list, newest first. */
+  recent: string[]
   plan: Plan
   /** The cleanest hour in the whole day, for the "can it wait longer?" hint. */
   best: Plan
@@ -25,6 +29,7 @@ export function JobForm({ plan, best, deadlineHours, onDeadline, onSubmit, sampl
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const hoursForBest = Math.ceil(best.to / 4)
+  const commands = useMemo(() => [...new Set([...recent, ...PRESETS.map((p) => p.command)])], [recent])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -46,11 +51,8 @@ export function JobForm({ plan, best, deadlineHours, onDeadline, onSubmit, sampl
 
       <div>
         <label htmlFor="command" className="font-medium">Command</label>
-        <textarea
-          id="command" rows={3} spellCheck={false} autoCapitalize="off" value={command}
-          className="field mt-1.5 resize-y font-mono text-label" aria-invalid={Boolean(error)} aria-describedby="command-help"
-          onChange={(e) => { setCommand(e.target.value); setError('') }}
-        />
+        <GhostText id="command" value={command} from={commands} invalid={Boolean(error)} describedBy="command-help"
+          onChange={(text) => { setCommand(text); setError('') }} />
         <p id="command-help" className={error ? 'mt-1 font-medium text-danger' : 'mt-1 text-label text-mute'} role={error ? 'alert' : undefined}>
           {error || (sample ? 'Sample mode: nothing will actually run.' : 'Runs in the shell on the computer hosting the API.')}
         </p>
@@ -82,18 +84,9 @@ export function JobForm({ plan, best, deadlineHours, onDeadline, onSubmit, sampl
         </div>
       </div>
 
-      <label className="flex items-start gap-3">
-        <input type="checkbox" role="switch" checked={fastForward} onChange={(e) => setFastForward(e.target.checked)} className="peer sr-only" />
-        <span aria-hidden className="mt-0.5 flex h-5 w-9 shrink-0 items-center rounded-full bg-control p-0.5 transition-colors peer-checked:bg-base peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-base peer-checked:[&>i]:translate-x-4">
-          <i className="size-4 rounded-full bg-surface transition-transform" />
-        </span>
-        <span>
-          <span className="font-medium">Skip the wait (demo)</span>
-          <span className="num block text-label text-mute">
-            {fastForward ? 'Runs right away. Its saving is marked as projected.' : `Waits and runs at ${when(plan.start)}.`}
-          </span>
-        </span>
-      </label>
+      <LiqToggle on={fastForward} onChange={setFastForward} label="Skip the wait (demo)">
+        {fastForward ? 'Runs right away. Its saving is marked as projected.' : `Waits and runs at ${when(plan.start)}.`}
+      </LiqToggle>
 
       <button type="submit" className="btn-primary mt-auto min-h-11" disabled={busy}>
         {busy && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
@@ -112,6 +105,12 @@ const STATUS = {
 
 export function JobTable({ jobs, error }: { jobs: Job[] | null; error: string }) {
   const [open, setOpen] = useState<string | null>(null)
+  // The jobs in the first list that arrived, per connection. One that joins later is marked for a moment.
+  const first = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!jobs) first.current = null
+    else first.current ??= new Set(jobs.map((j) => j.id))
+  }, [jobs])
   const cell = 'whitespace-nowrap px-3 py-2.5 first:pl-5 last:pr-5 max-md:first:pl-4 max-md:last:pr-2'
   return (
     <section className="panel overflow-hidden" aria-labelledby="jobs">
@@ -147,17 +146,17 @@ export function JobTable({ jobs, error }: { jobs: Job[] | null; error: string })
                 const expanded = open === job.id
                 return (
                   <Fragment key={job.id}>
-                    <tr className="border-b border-rule transition-colors duration-75 last:border-0 hover:bg-sunken/60">
+                    <tr className={`border-b border-rule transition-colors duration-75 last:border-0 hover:bg-sunken/60 ${first.current && !first.current.has(job.id) ? 'row-in' : ''}`}>
                       <td className={cell}>
-                        <span className={`flex items-center gap-1.5 font-medium ${tone}`}>
+                        <Swap id={job.status} className={`flex items-center gap-1.5 font-medium ${tone}`}>
                           <Icon aria-hidden className={`size-4 shrink-0 ${job.status === 'RUNNING' ? 'animate-spin' : ''}`} /><span className="max-sm:sr-only">{label}</span>
-                        </span>
+                        </Swap>
                       </td>
                       <td className={`${cell} w-full max-w-0 truncate font-mono text-label`} title={job.command}>{job.command}</td>
                       <td className={`${cell} whitespace-nowrap max-lg:hidden`}>{when(job.scheduled_start_iso)}</td>
-                      <td className={`${cell} text-right whitespace-nowrap max-lg:hidden`}>{done ? wattHours(job.actual_wh) : '–'}</td>
-                      <td className={`${cell} text-right font-semibold whitespace-nowrap`}>{done ? grams(job.saved_gco2_total).join(' ') : '–'}</td>
-                      <td className={`${cell} text-right whitespace-nowrap max-md:hidden`}>{done ? percent(job.percent_reduction) : '–'}</td>
+                      <td className={`${cell} text-right whitespace-nowrap max-lg:hidden`}><Roll value={done ? wattHours(job.actual_wh) : '–'} /></td>
+                      <td className={`${cell} text-right font-semibold whitespace-nowrap`}><Roll value={done ? grams(job.saved_gco2_total).join(' ') : '–'} /></td>
+                      <td className={`${cell} text-right whitespace-nowrap max-md:hidden`}><Roll value={done ? percent(job.percent_reduction) : '–'} /></td>
                       <td className={`${cell} text-right`}>
                         <button type="button" aria-expanded={expanded} aria-controls={`job-${job.id}`} onClick={() => setOpen(expanded ? null : job.id)}
                           className="inline-grid size-8 place-items-center rounded-control transition-colors hover:bg-rule max-md:size-11">
@@ -192,7 +191,7 @@ function JobDetails({ job }: { job: Job }) {
     ...(job.actual_wh ? [['Energy', `${wattHours(job.actual_wh)}, ${job.energy_method ?? 'estimated'}`]] : []),
   ]
   return (
-    <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[16rem_1fr]">
+    <div className="fade-in grid gap-x-8 gap-y-4 lg:grid-cols-[16rem_1fr]">
       <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-1">
         {facts.map(([k, v]) => <Fragment key={k}><dt className="text-mute">{k}</dt><dd>{v}</dd></Fragment>)}
       </dl>

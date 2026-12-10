@@ -1,0 +1,58 @@
+.close { position: relative; background: var(--color-ground); }
+.close__stage { position: relative; isolation: isolate; }
+.close__band, .close__limb { position: absolute; left: 0; bottom: 0; width: 100%; height: var(--still); pointer-events: none; }
+
+/* As a still, and before JS: the night with its words, then the light and the footer */
+.close { --still: clamp(300px, 46svh, 460px); }
+.close__copy { display: flex; flex-direction: column; justify-content: space-between; gap: clamp(3rem, 12svh, 8rem); min-height: 72svh; padding: clamp(84px, 11svh, 124px) var(--pad) 24px; background: var(--night); color: var(--color-ground); }
+.close__foot { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px 40px; min-height: var(--still); padding: 0 var(--pad) 22px; color: var(--color-ink); font-size: var(--t-small); line-height: 1.5; }
+.close__foot::before { content: ''; position: absolute; inset: 0; z-index: -2; background: linear-gradient(var(--color-clean) 0 0) 81% 16px / 34% 14px no-repeat, linear-gradient(var(--color-surface), var(--color-ground) 12%, var(--sky) 48%, var(--color-ground) 92%); }
+.close__foot a { margin-inline: -6px; padding: 12px 6px; border-radius: 10px; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; transition: text-decoration-thickness 0.16s; }
+.close__foot a:hover, .close__foot a:focus-visible { text-decoration-thickness: 2px; }
+.close__foot a:focus-visible { outline-color: var(--color-base); outline-offset: -4px; }
+
+.close__title { font-size: min(16.8vw, 26svh, 20rem); line-height: 0.9; letter-spacing: -0.05em; text-wrap: initial; }
+.close__copy > .close__title { margin-left: -0.045em; }
+.close__br { display: none; }
+.close__pale { display: none; }
+
+.close__ways { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px clamp(32px, 5vw, 88px); }
+.close__go { display: flex; }
+.close__cli { position: relative; min-width: 0; }
+.close__or { font-size: var(--t-lead); line-height: 1.4; }
+.close__cmd { display: flex; align-items: stretch; min-height: 60px; margin-top: 12px; border-radius: 12px; background: var(--color-base); color: var(--color-on-base); }
+.close__cmd code { align-self: center; padding: 10px 8px 10px 20px; font: 500 1.0625rem / 1.5 var(--font-mono); }
+.close__cmd code span { white-space: nowrap; }
+.close__copybtn { flex: none; min-width: 6.4em; margin: 6px; padding: 0 14px; border-radius: 8px; background: var(--night); color: var(--color-on-base); font: 600 var(--t-small) / 1 var(--font-sans); transition: background 0.16s, color 0.16s; }
+.close__copybtn:hover, .close__copybtn:focus-visible { background: var(--color-ground); color: var(--color-ink); }
+.close__copybtn:focus-visible { outline: 2px solid var(--color-on-base); outline-offset: 2px; }
+.close__copybtn:active { background: var(--sky); color: var(--color-ink); }
+
+/* Live: a held stage. Band, ink words, limb (the night), pale words and controls, from back to front. */
+.close.is-live { --still: 100%; height: var(--hold); background: var(--color-ground); }
+.is-live .close__stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: var(--color-ground); }
+.is-live .close__band { z-index: 0; }
+.is-live .close__limb { z-index: 2; }
+.is-live .close__foot { position: absolute; z-index: 1; inset: auto 0 calc(100lvh - 100svh + 22px); min-height: 0; padding-bottom: 0; transition: opacity 0.3s; }
+.is-live .close__foot:not([data-on]) { opacity: 0; pointer-events: none; }     /* never sliced by the horizon */
+.is-drawn .close__foot::before { display: none; }
+.is-live .close__copy { position: absolute; inset: 0 0 auto; height: calc(100svh - var(--foot, 24px) - 22px - clamp(28px, 5svh, 48px)); min-height: 0; padding-bottom: 0; gap: 24px; background: none; color: var(--color-ink); }
+.is-live .close__title:not(.close__pale), .is-live .close__or:not(.close__pale) { position: relative; z-index: 1; }
+.is-live .close__pale { position: absolute; z-index: 3; display: block; color: var(--color-ground); pointer-events: none; }
+.is-live .close__title.close__pale { top: clamp(84px, 11svh, 124px); left: var(--pad); padding: 0; }
+.is-live .close__or.close__pale { top: 0; left: 0; }
+.is-live .close__go, .is-live .close__cmd { position: relative; z-index: 4; }
+.close .hk-roll-face { transition: background-color 0.24s, color 0.24s; }
+.close .hk-roll[data-day]:focus-visible { outline-color: var(--color-base); }
+
+@media (max-width: 767px) {
+  .close__title { font-size: min(25vw, 15svh); }
+  .close__br { display: inline; }
+  .close__ways { flex-direction: column; align-items: stretch; gap: 24px; }
+  .close__go .hk-roll { --roll-w: 100%; }
+  .close__or { font-size: var(--t-body); }
+  .close__cmd { margin-top: 10px; }
+  .close__cmd code { flex: 1; padding: 12px 4px 12px 16px; font-size: 0.9375rem; }
+  .close__copybtn { min-width: 5.8em; padding: 0 10px; }
+  .close__foot { flex-direction: column; align-items: flex-start; justify-content: flex-end; }
+}

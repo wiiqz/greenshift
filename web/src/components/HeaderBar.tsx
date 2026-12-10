@@ -1,5 +1,5 @@
 import { CalendarClock, FileText, Leaf, RefreshCw } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Mode } from '../api/client'
 import { whole } from '../format'
 import type { ForecastResponse } from '../types'
@@ -28,9 +28,9 @@ const SOURCES: Record<string, string> = {
 
 function Logo() {
   return (
-    <span className="flex items-center gap-2.5 text-title font-bold">
+    <a href="/" data-site-mark style={{ viewTransitionName: 'site-mark' }} className="flex min-h-11 items-center gap-2.5 rounded-control text-title font-bold">
       <img src="/favicon.svg" alt="" width="28" height="28" />WattWindow
-    </span>
+    </a>
   )
 }
 
@@ -43,13 +43,14 @@ export function Sidebar({ view, mode, checking, forecast, onToggleMode }: {
 }) {
   const meta = forecast?.meta
   return (
-    <header className="border-rule md:sticky md:top-0 md:flex md:h-dvh md:w-[min(14.5rem,30vw)] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:px-4 md:py-5">
-      <div className="flex items-center justify-between px-4 pt-3 md:px-2 md:pt-0"><Logo /></div>
-      <nav aria-label="Main" className="mt-3 flex flex-wrap gap-1 border-b border-rule px-2 md:mt-7 md:flex-col md:border-0 md:px-0">
+    <header className="app-nav border-rule md:sticky md:top-0 md:flex md:h-dvh md:w-[min(14.5rem,30vw)] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:px-4 md:py-5">
+      <div className="flex items-center justify-between px-4 pt-1 md:-mt-2 md:px-2 md:pt-0"><Logo /></div>
+      <nav aria-label="Main" className="tabs mt-1 border-b border-rule px-2 md:mt-5 md:border-0 md:px-0" style={{ '--tab': VIEWS.findIndex((v) => v.id === view) } as CSSProperties}>
+        <i aria-hidden className="tab-marker" />
         {VIEWS.map(({ id, label, icon: Icon }) => (
           <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}
-            className="flex min-h-11 flex-1 items-center justify-center gap-2.5 border-b-2 border-transparent px-2 font-medium text-mute transition-colors hover:text-ink aria-[current]:border-base aria-[current]:text-ink md:min-h-9 md:flex-none md:justify-start md:rounded-control md:border-0 md:hover:bg-sunken md:aria-[current]:bg-sunken md:aria-[current]:font-semibold">
-            <Icon aria-hidden className="size-4" />{label}
+            className="relative flex min-h-11 min-w-0 items-center justify-center gap-2.5 px-2 font-medium text-mute transition-colors hover:text-ink aria-[current]:text-ink md:h-9 md:min-h-0 md:justify-start md:rounded-control md:not-aria-[current]:hover:bg-sunken/60 md:aria-[current]:font-semibold">
+            <Icon aria-hidden className="size-4 shrink-0 max-[21rem]:hidden" />{label}
           </a>
         ))}
       </nav>

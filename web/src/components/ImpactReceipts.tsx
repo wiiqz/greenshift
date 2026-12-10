@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { utcDate, grams, percent, time, wattHours, when, whole } from '../format'
 import type { Deadline, Job, Validation } from '../types'
-import { Co2e, Range } from './ui'
+import { Co2e, Range, Roll } from './ui'
 
 /** EPA, "Greenhouse Gas Emissions from a Typical Passenger Vehicle". */
 const CAR_G_PER_MILE = 400
@@ -9,8 +9,10 @@ const CAR_G_PER_MILE = 400
 const CAMPUS = { machines: 500, hours: 15, watts: 77, deadline: '8h' as Deadline }
 const DEADLINES: Deadline[] = ['4h', '8h', '12h', '24h']
 
-export function ImpactView({ jobs, validation, onSchedule }: {
+export function ImpactView({ jobs, fresh, validation, onSchedule }: {
   jobs: Job[] | null
+  /** Ids of jobs that finished since the page opened and whose receipt hasn't been seen yet. */
+  fresh: Set<string>
   validation: Validation | undefined
   onSchedule: () => void
 }) {
@@ -27,7 +29,7 @@ export function ImpactView({ jobs, validation, onSchedule }: {
           weather service can't be reached. It comes back on its own when the service does.
         </p>
       )}
-      <Receipts jobs={jobs} onSchedule={onSchedule} />
+      <Receipts jobs={jobs} fresh={fresh} onSchedule={onSchedule} />
     </div>
   )
 }
@@ -37,10 +39,10 @@ function BacktestPanel({ v }: { v: Validation }) {
   const scale = 30
   return (
     <section aria-labelledby="backtest">
-      <h2 id="backtest" className="max-w-[32ch] text-display font-semibold">
+      <h2 id="backtest" className="max-w-[26ch] font-display text-answer font-semibold">
         Jobs that could wait a day caused {percent(day.percent_saved)} less <Co2e />
       </h2>
-      <p className="num mt-2 max-w-[68ch] text-prose text-mute">
+      <p className="num mt-3 max-w-[68ch] text-prose text-mute">
         We replayed {utcDate(v.test.from)} to {utcDate(v.test.to)}, months the model never trained on. A one-hour job was
         submitted every hour, the model picked its start from day-ahead weather forecasts, and we scored that pick with
         the power plants that actually ran.
@@ -123,7 +125,7 @@ function ScaleSimulator({ v }: { v: Validation }) {
         </fieldset>
       </div>
       <div className="num flex flex-col justify-center border-rule p-5 max-lg:border-t max-md:p-4 lg:border-l">
-        <p className="text-display font-semibold wrap-anywhere">{value} {unit} <Co2e /></p>
+        <p className="font-display text-display font-semibold wrap-anywhere">{value} {unit} <Co2e /></p>
         <p className="mt-1 text-prose">
           avoided a year, about the same as {whole(saved / CAR_G_PER_MILE)} miles in an average car.
         </p>
@@ -137,7 +139,7 @@ function ScaleSimulator({ v }: { v: Validation }) {
   )
 }
 
-function Receipts({ jobs, onSchedule }: { jobs: Job[] | null; onSchedule: () => void }) {
+function Receipts({ jobs, fresh, onSchedule }: { jobs: Job[] | null; fresh: Set<string>; onSchedule: () => void }) {
   const done = (jobs ?? []).filter((j) => j.status === 'COMPLETED')
   return (
     <section aria-labelledby="receipts">
@@ -149,7 +151,7 @@ function Receipts({ jobs, onSchedule }: { jobs: Job[] | null; onSchedule: () => 
         </div>
       ) : (
         <ul className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {done.slice(0, 12).map((job) => <Receipt key={job.id} job={job} />)}
+          {done.slice(0, 12).map((job) => <Receipt key={job.id} job={job} fresh={fresh} />)}
         </ul>
       )}
       {done.length > 12 && <p className="mt-3 text-mute">Showing the latest 12 of {done.length}.</p>}
@@ -157,24 +159,37 @@ function Receipts({ jobs, onSchedule }: { jobs: Job[] | null; onSchedule: () => 
   )
 }
 
-function Receipt({ job }: { job: Job }) {
+function Receipt({ job, fresh }: { job: Job; fresh: Set<string> }) {
+  const ref = useRef<HTMLLIElement>(null)
+  const [play, setPlay] = useState(false)
+  useEffect(() => {
+    if (!fresh.has(job.id)) return
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return
+      fresh.delete(job.id)
+      setPlay(true)
+      seen.disconnect()
+    }, { threshold: 0.5 })
+    seen.observe(ref.current!)
+    return () => seen.disconnect()
+  }, [fresh, job.id])
   const share = job.baseline_gco2_total ? (job.actual_gco2_total / job.baseline_gco2_total) * 100 : 100
   return (
-    <li className="panel num p-5 max-md:p-4">
+    <li ref={ref} className="panel num p-5 max-md:p-4">
       <p className="truncate font-mono text-label" title={job.command}>{job.command}</p>
       <p className="text-label text-mute">{job.completed_at && `Finished ${when(job.completed_at)}`}</p>
       <div className="mt-4 space-y-3">
-        <Bar label={job.fast_forward ? 'Started now' : 'Started right away'} value={job.baseline_gco2_total} width={100} className="bg-control" />
-        <Bar label={`In the ${time(job.scheduled_start_iso)} clean hour`} value={job.actual_gco2_total} width={share} className="bg-clean ring-1 ring-ink/40 ring-inset" />
+        <Bar label={job.fast_forward ? 'Started now' : 'Started right away'} play={play} value={job.baseline_gco2_total} width={100} className="bg-control" />
+        <Bar label={`In the ${time(job.scheduled_start_iso)} clean hour`} play={play} value={job.actual_gco2_total} width={share} className="bg-clean ring-1 ring-ink/40 ring-inset" />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-x-4 border-t border-rule pt-3">
         <div>
           <dt className="text-label text-mute">{job.fast_forward ? 'Projected saving' : 'Saving'}</dt>
-          <dd className="text-title font-semibold">{grams(job.saved_gco2_total).join(' ')} <span className="font-normal text-mute">({percent(job.percent_reduction)})</span></dd>
+          <dd className="text-title font-semibold"><Roll play={play} value={grams(job.saved_gco2_total).join(' ')} /> <span className="font-normal text-mute">(<Roll play={play} value={percent(job.percent_reduction)} />)</span></dd>
         </div>
         <div>
           <dt className="text-label text-mute">Energy, {job.energy_method ?? 'estimated'}</dt>
-          <dd className="text-title font-semibold">{wattHours(job.actual_wh)}</dd>
+          <dd className="text-title font-semibold"><Roll play={play} value={wattHours(job.actual_wh)} /></dd>
         </div>
       </dl>
       {job.fast_forward && <p className="mt-3 text-label text-mute">Demo run: it ran right away, so the saving is what waiting would have achieved.</p>}
@@ -182,11 +197,11 @@ function Receipt({ job }: { job: Job }) {
   )
 }
 
-function Bar({ label, value, width, className }: { label: ReactNode; value: number; width: number; className: string }) {
+function Bar({ label, value, width, play, className }: { label: ReactNode; value: number; width: number; play: boolean; className: string }) {
   return (
     <div>
-      <div className="flex justify-between gap-3"><span>{label}</span><span className="font-medium whitespace-nowrap">{grams(value).join(' ')} <Co2e /></span></div>
-      <div className={`mt-1 h-3 rounded-r-[3px] ${className}`} style={{ width: `${width}%` }} />
+      <div className="flex justify-between gap-3"><span>{label}</span><span className="font-medium whitespace-nowrap"><Roll play={play} value={grams(value).join(' ')} /> <Co2e /></span></div>
+      <div className={`mt-1 h-3 rounded-r-[3px] ${className} ${play ? 'grow-in' : ''}`} style={{ width: `${width}%` }} />
     </div>
   )
 }

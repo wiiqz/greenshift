@@ -15,9 +15,6 @@ const sections: Plugin = {
       html.replace(/<!-- include (sections\/[\w-]+) -->/g, (_, name: string) =>
         readFileSync(resolve(root, 'src/landing', name, 'section.html'), 'utf8')),
   },
-  handleHotUpdate({ file, server }) {
-    if (file.endsWith('section.html')) server.ws.send({ type: 'full-reload' })
-  },
 }
 
 // The API only accepts requests from ports 5173 and 4173, so fail instead of moving to another port.

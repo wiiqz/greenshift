@@ -1,0 +1,7 @@
+/* I7-B9: the words go from pale to ink, one after another, under the scroll. Colour only. Without JS it is ink. */
+.statement { --pale: color-mix(in oklab, var(--sky) 58%, var(--color-base)); padding: clamp(8rem, 30svh, 20rem) var(--pad) clamp(5rem, 22svh, 14rem); background: var(--color-ground); }
+.statement__p { max-width: 10.5em; margin-left: calc(25% - var(--pad) / 2); font: 600 clamp(2.25rem, min(5.2vw, 9.4svh), 6rem) / 1.02 var(--font-display); letter-spacing: -0.035em; color: var(--color-ink); text-wrap: wrap; }
+.statement__p .w { color: var(--pale); }
+:root[data-motion='paused'] .statement__p .w { color: inherit; }
+
+@media (max-width: 1023px) { .statement__p { margin-left: 0; font-size: clamp(1.875rem, 9.8vw, 4rem); } }

@@ -1,0 +1,129 @@
+/* ui-morph (studio-web), scroll mode: a pinned stage down the right, one written step beside each state. */
+.job { position: relative; --job-stage: 58%; --um-base: var(--color-base); --um-ink: var(--color-ink); --um-card: var(--color-surface); }
+.job__title, .job__steps { width: calc(100% - var(--job-stage)); padding-inline: var(--pad) clamp(16px, 3vw, 56px); }
+/* the heading and the first step share the first screen: one at its top, one at its foot */
+.job__title { min-height: calc(91svh - 12rem); padding-block: min(var(--gap-section), 19svh) 2.5rem; }
+.job__steps li { max-width: 31rem; }
+.job__steps li + li { margin-top: 52svh; }
+.job__steps li:last-child { padding-bottom: 38svh; }
+.job__steps h3 { --size: max(1.5rem, calc(var(--t-statement) * 0.8)); font-size: var(--size); font-weight: 600; line-height: 1.06; letter-spacing: -0.028em; }
+.job__steps > li > p span { white-space: nowrap; }
+.job__steps > li > p { margin-top: 0.75em; max-width: 34ch; font-size: var(--t-lead); line-height: 1.45; color: var(--color-mute); }
+.job__steps h3 { transition: color 0.3s var(--ease-out); }
+.um-on:not([data-still]) .job__steps li:not([data-on]) h3 { color: var(--color-mute); }
+
+.um { position: absolute; inset: 0 0 0 auto; width: var(--job-stage); background: var(--color-sunken); }
+.um-pin { position: sticky; top: 0; height: 100svh; overflow: clip; }
+.um-stage { position: absolute; inset: 0; cursor: default; user-select: none; }
+.um-still { width: 100%; height: 100%; object-fit: contain; }
+.um-on .um-still { display: none; }
+.job__note { position: absolute; left: clamp(16px, 2.2vw, 36px); bottom: clamp(14px, 2.2vw, 30px); font-size: var(--t-small); line-height: 1.35; color: var(--color-mute); }
+
+.um-cam { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-origin: 0 0; }   /* no will-change: scaled text stays sharp */
+.um-shape, .um-shade { position: absolute; transform-origin: 50% 50%; }
+.um-shape { overflow: hidden; }
+.um-shade { box-shadow: 0 1px 2px rgb(11 46 58 / 0.08), 0 18px 40px -16px rgb(11 46 58 / 0.3); }
+.um-torn { --tooth: 15px; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tear) + 0.5px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 0 90deg, #0000 0) 50% 100% / var(--tooth) var(--tear) repeat-x; }
+.um-layer { position: absolute; display: none; font-family: var(--font-sans); font-variant-numeric: tabular-nums lining-nums; }
+.um-on-base, .um-on-ink { color: var(--color-on-base); }
+.um-on-card { color: var(--color-ink); }
+.um-cursor { position: absolute; left: 0; top: 0; width: 26px; height: 26px; transform-origin: 5px 3px; pointer-events: none; overflow: visible; }
+.um-cursor path { fill: var(--color-ink); stroke: var(--color-surface); stroke-width: 1.5; stroke-linejoin: round; }
+
+/* the clean hour, four quarters: --p filled, --solid strength of the rest, --ring an edge for light paper */
+.um-hour { --p: 1; --solid: 1; --ring: 0; --u: 1px; display: block; border-radius: calc(2 * var(--u));
+  background: linear-gradient(90deg, var(--color-clean) calc(var(--p) * 100%), color-mix(in srgb, var(--color-clean) calc(var(--solid) * 100%), transparent) 0);
+  box-shadow: inset 0 0 0 var(--u) color-mix(in srgb, var(--color-ink) calc(var(--ring) * 45%), transparent); }
+.um-shape > .um-hour, .um-plot .um-hour { position: absolute; }
+.um-shape > .um-hour { --u: 8px; left: 0; top: 0; transform-origin: 0 0; }
+.um-stage .um-layer .um-hour, .um-plot .um-hour, .um-stage .um-clean { visibility: hidden; }
+.um-hours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; height: 18px; }
+
+/* ============================================================================ the states' faces */
+.um-cmd { font: 500 18px/24px var(--font-mono); letter-spacing: -0.01em; white-space: nowrap; }
+.um-btn { display: grid; place-items: center; height: 100%; font: 600 22px/1 var(--font-sans); letter-spacing: -0.01em; }
+
+.um-wait { position: relative; height: 100%; padding: 32px 34px; }
+.um-wait .um-cmd { color: var(--color-on-base-mute); }
+.um-head { margin-top: 6px; font: 600 46px/1.1 var(--font-display); letter-spacing: -0.03em; white-space: nowrap; }
+.um-plot { position: absolute; left: 34px; bottom: 60px; border-bottom: 1px solid var(--color-slot-late); box-sizing: content-box; }
+.um-plot svg { display: block; }
+.um-past { fill: var(--color-slot-late); }
+.um-ahead { fill: var(--color-slot); }
+.um-clean { fill: var(--color-clean); }
+.um-now { position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: var(--color-on-base); }
+.um-now b { position: absolute; left: 10px; top: -3px; font: 600 16px/20px var(--font-sans); white-space: nowrap; }
+.um-axis { position: absolute; left: 34px; bottom: 30px; display: grid; grid-template-columns: repeat(4, 1fr); font-size: 15px; line-height: 20px; color: var(--color-on-base-mute); }
+
+.um-run { position: relative; height: 100%; padding: 32px 36px; }
+.um-run .um-cmd { font-size: 20px; }
+.um-prompt { color: var(--color-slot); }
+.um-status { position: absolute; right: 36px; top: 32px; font: 600 18px/24px var(--font-sans); }
+.um-clock { margin-top: 34px; font: 600 112px/1 var(--font-display); letter-spacing: -0.045em; white-space: nowrap; }
+.um-run .um-hours { position: absolute; left: 36px; right: 36px; bottom: 64px; }
+.um-ends { position: absolute; left: 36px; right: 36px; bottom: 30px; display: flex; justify-content: space-between; font-size: 16px; line-height: 22px; color: var(--color-on-base-mute); }
+
+.um-receipt { position: relative; height: 100%; padding: 36px 34px 0; }
+.um-ran { margin-top: 6px; font-size: 18px; line-height: 24px; color: var(--color-mute); }
+.um-compare { margin-top: 26px; padding-block: 24px 30px; border-block: 1.5px dashed color-mix(in srgb, var(--color-ink) 38%, transparent); font-size: 18px; line-height: 24px; }
+.um-compare b { font-weight: 600; }
+.um-compare .um-hours { gap: 2px; margin-top: 9px; }
+.um-compare p + .um-dirty { margin-top: 9px; height: 18px; border-radius: 2px; background: var(--color-control); }
+.um-hours + p { margin-top: 20px; }
+.um-total { margin-top: 26px; font: 600 42px/1 var(--font-display); letter-spacing: -0.03em; }
+.um-total b { display: block; margin: 0 0 8px -0.04em; font-size: 158px; font-weight: 600; line-height: 0.82; letter-spacing: -0.055em; }
+
+/* the same faces on a narrow stage */
+.um-narrow .um-cmd { font-size: 15px; line-height: 20px; }
+.um-narrow .um-wait { padding: 20px; }
+.um-narrow .um-head { margin-top: 4px; font-size: 30px; }
+.um-narrow .um-plot { left: 20px; bottom: 44px; }
+.um-narrow .um-axis { left: 20px; bottom: 18px; font-size: 14px; }
+.um-narrow .um-run { padding: 20px; }
+.um-narrow .um-status { right: 20px; top: 20px; font-size: 15px; line-height: 20px; }
+.um-narrow :is(.um-run, .um-receipt) { container-type: inline-size; }
+.um-narrow .um-clock { margin-top: 26px; font-size: min(72px, 21cqw); }
+.um-narrow .um-hours { height: 14px; }
+.um-narrow .um-run .um-hours { inset: auto 20px 48px; }
+.um-narrow .um-ends { inset: auto 20px 18px; font-size: 14px; }
+.um-narrow .um-receipt { padding: 20px 20px 0; }
+.um-narrow .um-ran { margin-top: 2px; font-size: 15px; line-height: 20px; }
+.um-narrow .um-compare { margin-top: 12px; padding-block: 12px 16px; font-size: 15px; line-height: 20px; }
+.um-narrow .um-compare .um-hours, .um-narrow .um-compare p + .um-dirty { margin-top: 5px; height: 13px; }
+.um-narrow .um-hours + p { margin-top: 9px; }
+.um-narrow .um-total { margin-top: 18px; font-size: 9.4cqw; white-space: nowrap; }
+.um-narrow .um-total b { display: inline-block; margin: 0 4px 0 -0.04em; font-size: 30.5cqw; }
+
+/* A phone on its side: keep clear of the nav and the note. */
+@media (max-height: 560px) {
+  .um-stage { inset: 52px 0 38px; }
+  .job__note { bottom: 10px; }
+}
+
+/* Phone: the stage holds the top of the screen and the steps pass under it. */
+@media (max-width: 899px) and (orientation: portrait) {
+  .job { --pin: max(58svh, min(410px, 66svh)); --under: 5svh; }
+  .job__title { width: auto; min-height: 0; padding-block: var(--gap-section) 2.5rem; padding-right: var(--pad); }
+  .job:not([data-still]) .job__run { position: relative; }
+  .um { inset: 0 0 calc(100svh - var(--pin)); width: auto; background: none; z-index: 1; pointer-events: none; }
+  .um-pin { height: var(--pin); background: var(--color-sunken); }
+  .um-stage { inset: 64px 0 44px; }
+  .job__note { left: var(--pad); right: var(--pad); bottom: 12px; font-size: 0.8125rem; }
+  .job__steps { width: auto; padding: calc(var(--pin) + var(--under)) var(--pad) 0; }
+  .job__steps h3 { --size: 1.75rem; }
+  .job__steps li + li { margin-top: 34svh; }
+  .job__steps li:last-child { min-height: calc(100svh - var(--pin) - var(--under)); padding-bottom: 0; }
+}
+
+/* Paused or reduced motion: nothing pinned, every state at rest above its step. */
+.job[data-still] { padding: var(--gap-section) var(--pad); }
+.job[data-still] .job__title { width: auto; min-height: 0; padding: 0; }
+.job[data-still] .job__run { margin-top: clamp(2.5rem, 5vw, 4.5rem); display: flex; flex-direction: column; gap: 2.5rem; }
+.job[data-still] .um { position: static; width: auto; order: 1; background: none; }
+.job[data-still] .um-pin { position: static; height: auto; background: none; }
+.job[data-still] .um-stage { display: none; }
+.job[data-still] .job__note { position: static; }
+.job[data-still] .job__steps { width: auto; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: clamp(2.5rem, 5vw, 4.5rem) clamp(16px, 2vw, 32px); }
+.job[data-still] .job__steps li { max-width: none; min-height: 0; margin: 0; padding: 0; }
+.um-cellbox { position: relative; height: clamp(360px, 36vw, 560px); margin-bottom: 1.5rem; background: var(--color-sunken); overflow: hidden; }
+.um-cellbox .um-shape { left: 50%; top: 50%; }

@@ -1,16 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { apiFor, isLive, Unreachable, type Mode } from './api/client'
+import { ForecastChart } from './components/ForecastChart'
 import { ModeButton, PLACES, PlacePicker, Sidebar, type Place, type View } from './components/HeaderBar'
 import { ImpactView } from './components/ImpactReceipts'
 import { JobForm, JobTable } from './components/JobOrchestrator'
 import { MethodView } from './components/MethodView'
-import { Co2e } from './components/ui'
+import { Co2e, Roll, still } from './components/ui'
 import { grams, when, whole } from './format'
 import { markdown, sections } from './report'
 import type { ForecastResponse, ImpactSummary, Job } from './types'
 import { chooseWindow } from './window'
-
-const ForecastChart = lazy(() => import('./components/ForecastChart').then((m) => ({ default: m.ForecastChart })))
 
 const POLL_MS = 3_000
 const FORECAST_MS = 5 * 60_000
@@ -20,12 +20,25 @@ const viewFromHash = (): View => {
   const hash = location.hash.slice(1)
   return hash === 'impact' || hash === 'method' ? hash : 'schedule'
 }
+
+let viewChanges = 0
+/** Runs a change of view inside a view transition, where there is one and motion is wanted. */
+function changeView(update: () => void) {
+  if (!document.startViewTransition || still()) return update()
+  const root = document.documentElement, turn = ++viewChanges
+  root.dataset.viewChange = ''
+  const transition = document.startViewTransition(update)
+  transition.ready.catch(() => {}) // skipped, because another view was opened or the tab is hidden
+  void transition.finished.finally(() => { if (turn === viewChanges) delete root.dataset.viewChange })
+}
+
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.')
 
 export function App() {
   const [view, setView] = useState(viewFromHash)
   const [mode, setMode] = useState<Mode | null>(null)
   const [checking, setChecking] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [place, setPlace] = useState<Place>(PLACES[0]!)
   const [deadlineHours, setDeadlineHours] = useState(8)
   const [forecast, setForecast] = useState<ForecastResponse | null>(null)
@@ -38,13 +51,19 @@ export function App() {
   const modeRef = useRef(mode)
   modeRef.current = mode
 
+  // Jobs that finished while the page was open. Their receipt rolls up the first time it is seen, and only then.
+  const finished = useRef<Set<string> | null>(null)
+  const fresh = useRef(new Set<string>())
+
   const switchTo = useCallback((next: Mode) => {
     setForecast(null)
     setJobs(null)
     setSummary(null)
     setForecastError('')
     setJobsError('')
+    finished.current = null
     setMode(next)
+    setAttempt((n) => n + 1) // reconnecting in the same mode has to load again too
   }, [])
 
   const connect = useCallback(async () => {
@@ -59,7 +78,7 @@ export function App() {
   useEffect(() => { void connect() }, [connect])
 
   useEffect(() => {
-    const onHash = () => { setView(viewFromHash()); scrollTo(0, 0) }
+    const onHash = () => changeView(() => { flushSync(() => setView(viewFromHash())); scrollTo(0, 0) })
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
   }, [])
@@ -80,7 +99,7 @@ export function App() {
       setForecast(null)
       setForecastError(e instanceof Unreachable ? 'The API stopped answering.' : message(e))
     }
-  }, [mode, place])
+  }, [mode, place, attempt])
 
   useEffect(() => {
     const signal = { stale: false }
@@ -94,6 +113,9 @@ export function App() {
     try {
       const [nextJobs, nextSummary] = await Promise.all([apiFor(mode).jobs(), apiFor(mode).summary()])
       if (modeRef.current !== mode) return
+      const done = nextJobs.filter((j) => j.status === 'COMPLETED').map((j) => j.id)
+      if (finished.current) for (const id of done) if (!finished.current.has(id)) fresh.current.add(id)
+      finished.current = new Set(done)
       setJobs(nextJobs)
       setSummary(nextSummary)
       setJobsError('')
@@ -129,6 +151,7 @@ export function App() {
   }
 
   const plan = useMemo(() => (forecast ? chooseWindow(forecast.slots, deadlineHours) : null), [forecast, deadlineHours])
+  const recent = useMemo(() => [...new Set(jobs?.map((j) => j.command))], [jobs])
   const best = useMemo(() => (forecast ? chooseWindow(forecast.slots, 24) : null), [forecast])
 
   const unavailable = forecastError ? (
@@ -151,7 +174,7 @@ export function App() {
           </p>
         )}
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <h1 className="text-headline font-semibold">{TITLES[view]}</h1>
+          <h1 className="font-display text-display font-semibold tracking-[-0.025em]">{TITLES[view]}</h1>
           {view === 'schedule' && <PlacePicker place={place} onChange={(p) => { setForecastError(''); setPlace(p) }} />}
         </div>
 
@@ -162,10 +185,8 @@ export function App() {
                 <>
                   <Kpis forecast={forecast} bestStart={best.start} bestValue={best.then} now={plan.now} summary={summary} jobs={jobs} />
                   <div className="split mt-5">
-                    <Suspense fallback={<div className="h-[33rem] rounded-panel bg-sunken" />}>
-                      <ForecastChart slots={forecast.slots} plan={plan} deadlineHours={deadlineHours} place={place.name} />
-                    </Suspense>
-                    <JobForm plan={plan} best={best} deadlineHours={deadlineHours} onDeadline={setDeadlineHours} onSubmit={createJob} sample={mode === 'sample'} />
+                    <ForecastChart slots={forecast.slots} plan={plan} deadlineHours={deadlineHours} place={place.name} />
+                    <JobForm recent={recent} plan={plan} best={best} deadlineHours={deadlineHours} onDeadline={setDeadlineHours} onSubmit={createJob} sample={mode === 'sample'} />
                   </div>
                 </>
               ) : <ScheduleSkeleton />)}
@@ -173,7 +194,7 @@ export function App() {
             </>
           )}
           {view === 'impact' && (unavailable ?? (forecast ? (
-            <ImpactView jobs={jobs} validation={forecast.meta.validation} onSchedule={() => { location.hash = 'schedule' }} />
+            <ImpactView jobs={jobs} fresh={fresh.current} validation={forecast.meta.validation} onSchedule={() => { location.hash = 'schedule' }} />
           ) : <div aria-busy="true" aria-label="Loading" className="h-96 rounded-panel bg-sunken" />))}
           {view === 'method' && (unavailable ?? (forecast && mode ? (
             <MethodView sections={sections(forecast)} report={() => markdown(forecast, summary, jobs ?? [], mode)} />
@@ -182,7 +203,7 @@ export function App() {
         <div className="mt-8 md:hidden"><ModeButton mode={mode} checking={checking} onToggle={() => (mode === 'live' ? switchTo('sample') : void connect())} /></div>
       </main>
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 z-10 flex justify-center md:inset-x-auto md:right-6 md:bottom-6">
-        {toast && <p key={toast.id} className="num rounded-control bg-ink px-4 py-3 font-medium text-on-base shadow-[0_4px_16px_rgb(11_46_58/0.28)]">{toast.text}</p>}
+        {toast && <p key={toast.id} className="num fade-in rounded-control bg-ink px-4 py-3 font-medium text-on-base shadow-[0_4px_16px_rgb(11_46_58/0.28)]">{toast.text}</p>}
       </div>
     </div>
   )
@@ -205,7 +226,7 @@ function Kpis({ forecast, bestStart, bestValue, now, summary, jobs }: {
       {items.map(([label, value, u, note], i) => (
         <div key={i} className="border-rule px-4 first:pl-0 max-lg:odd:pl-0 lg:not-first:border-l lg:not-first:pl-5 max-lg:even:border-l">
           <dt className="text-mute">{label}</dt>
-          <dd className="mt-0.5 text-display font-semibold">{value} <span className="text-body font-medium text-mute">{u}</span></dd>
+          <dd className="mt-0.5 font-display text-display font-semibold"><Roll value={value} /> <span className="font-sans text-body font-medium text-mute">{u}</span></dd>
           <dd className="text-label text-mute">{note}</dd>
         </div>
       ))}
@@ -216,10 +237,10 @@ function Kpis({ forecast, bestStart, bestValue, now, summary, jobs }: {
 function ScheduleSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading the forecast">
-      <div className="h-[7.4rem] border-y border-rule max-lg:h-52" />
+      <div className="h-[6.8125rem] border-y border-rule max-lg:h-[14.75rem]" />
       <div className="split mt-5">
-        <div className="h-[33rem] rounded-panel bg-sunken" />
-        <div className="h-[33rem] rounded-panel bg-sunken" />
+        <div className="h-[36.25rem] rounded-panel bg-sunken max-md:h-[43.5rem]" />
+        <div className="h-[36.25rem] rounded-panel bg-sunken" />
       </div>
     </div>
   )

@@ -1,4 +1,3 @@
-import './section.css'
 import { GradientMap } from '../../lib/gradient-map.js'
 import { chooseWindow, clock, grams, slots } from '../../lib/forecast.js'
 import { motion } from '../../lib/motion.js'
