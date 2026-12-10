@@ -138,6 +138,12 @@ def build(region: Region, weather: str = "open_meteo") -> Path:
     data.round(2).to_csv(path, compression={"method": "gzip", "mtime": 0})
     print(f"  {len(data)} hours, {data.index.min()} to {data.index.max()}, "
           f"mean {data['gco2_kwh'].mean():.0f} gCO2e/kWh, {path.stat().st_size / 1e6:.1f} MB")
+    if weather == "open_meteo":
+        # The live model also trains on ECMWF forecasts for the same hours; without this the
+        # newest hours would have no ECMWF inputs after a refresh.
+        from .multimodel import build as build_ecmwf  # imports this module, so load it lazily
+
+        build_ecmwf(region)
     return path
 
 
