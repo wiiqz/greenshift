@@ -26,7 +26,7 @@ export function sections(forecast: ForecastResponse): Section[] {
     ] : ['The measured benefit is unavailable while the real-data model is offline.'] },
     { title: 'Tools and data', body: [
       'Python, scikit-learn, FastAPI, SQLite, React, TypeScript, Tailwind CSS and Lucide icons. Built with help from Claude Code.',
-      'Hourly generation by fuel: U.S. Energy Information Administration, form EIA-930 (public domain). Weather: Open-Meteo (CC BY 4.0). Emission factors: IPCC AR5 WG3 Annex III, Table A.III.2. Car emissions: U.S. EPA. Typefaces: Red Hat Display and Red Hat Text (SIL Open Font License). Some interface controls are adapted from Bencho by Lorenzo Cabra (MIT).',
+      'Hourly generation by fuel: U.S. Energy Information Administration, form EIA-930 (public domain). Weather: Open-Meteo (CC BY 4.0). Emission factors: IPCC AR5 WG3 Annex III, Table A.III.2. Car emissions: U.S. EPA. Typefaces: Red Hat Display, Red Hat Text and Red Hat Mono (SIL Open Font License). Some interface controls are adapted from Bencho by Lorenzo Cabra (MIT).',
     ] },
     { title: 'Limitations', body: [
       'Texas only. We also tried California, but the model did worse there than assuming today repeats yesterday, so we left it out.',

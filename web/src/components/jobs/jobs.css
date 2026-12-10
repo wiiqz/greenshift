@@ -1,0 +1,259 @@
+/* New job, the job card and the Jobs tile. Loaded before index.css, so the layer order is named here too. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .chip {
+    min-height: 32px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--color-control) 60%, transparent); border-radius: 8px; background: var(--color-surface); color: var(--color-ink);
+    font-size: var(--text-label); line-height: var(--text-label--line-height); font-weight: 500; white-space: nowrap;
+    transition: background-color 0.12s ease, border-color 0.12s ease, scale 0.1s ease;
+  }
+  .chip[aria-pressed='true'] { border-color: var(--color-base); background: var(--color-sunken); }
+  .chip:active { scale: 0.97; }
+  @media (hover: hover) { .chip:hover { border-color: var(--color-base); background: var(--color-sunken); } }
+
+  /* New job. The field takes the height that is left. */
+  .nj { display: flex; flex-direction: column; padding: 20px; }
+  .nj-key { padding: 0 6px; border-radius: 4px; background: var(--color-sunken); color: var(--color-mute); font: 500 0.75rem / 1.25rem var(--font-sans); }
+  [data-keys='off'] .nj-key { display: none; }
+  .nj-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .nj-demo { padding-top: 14px; }
+  .nj > .nj-go { position: relative; flex: none; min-height: 44px; margin-top: 14px; border-radius: 8px; }
+  .nj-go[data-busy] { cursor: default; }
+  .nj-word { display: inline-block; white-space: pre; }
+  .nj-word-in { animation: nj-word 0.16s var(--ease-enter); }
+  /* Only for an answer that takes longer than the card's trip. */
+  .nj-busy { position: absolute; right: 16px; opacity: 0; }
+  [data-busy] > .nj-busy { opacity: 1; transition: opacity 0.12s ease 0.6s; animation: nj-turn 0.9s linear infinite; }
+
+  /* Ghost text (studio-web handfeel). The field and its mirror share one grid cell; the mirror sets the height, the box scrolls. */
+  .gt {
+    display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 72px; min-height: 72px; margin-top: 10px; overflow: hidden auto;
+    border: 1px solid var(--color-control); border-radius: 8px; transition: border-color 0.12s ease;
+  }
+  .gt:hover { border-color: var(--color-base); }
+  .gt[data-invalid] { border-color: var(--color-danger); }
+  .gt:has(:focus-visible) { outline: 2px solid var(--color-base); outline-offset: 2px; }
+  .gt-field, .gt-mirror {
+    grid-area: 1 / 1; margin: 0; padding: 8px 12px; border: 0; background: none;
+    font: 400 var(--text-label) / 1.6 var(--font-mono); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: break-word;
+  }
+  .gt-field { resize: none; overflow: hidden; outline: none; transition: color 0.16s ease; }
+  .gt[data-away] .gt-field { color: transparent; transition: none; } /* the strip starts exactly over it */
+  .gt[data-invalid] .gt-field { transition: none; } /* a refused card hands its text back where it stops */
+  .gt-mirror { z-index: 1; pointer-events: none; color: transparent; }
+  .gt-word { position: relative; color: var(--color-mute); pointer-events: auto; cursor: pointer; transition: color 0.16s var(--ease-ui); }
+  .gt-word::after { content: ''; position: absolute; inset: -4px 0; }
+  @media (hover: hover) { /* pointing at a grey word shows what a press takes: the words up to it */
+    .gt-mirror:has(.gt-word:hover) .gt-word { color: var(--color-ink); }
+    .gt-mirror .gt-word:hover ~ .gt-word { color: var(--color-mute); }
+  }
+  .gt-tab {
+    display: inline-block; margin-left: 6px; padding: 3px 6px; border-radius: 4px; vertical-align: 1px; pointer-events: auto; cursor: pointer;
+    font: 500 0.75rem / 1 var(--font-sans); color: var(--color-mute); background: var(--color-sunken);
+  }
+  .gt-tab::before { content: 'Tab'; }
+  .gt-word[data-in], .gt-tab[data-in] { animation: jobs-in 0.26s var(--ease-enter) both; }
+
+  /* Liquid toggle (studio-web handfeel, after Bencho by Lorenzo Cabra, MIT). The track carries the state. */
+  .lq { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .lq-text { display: grid; min-width: 0; cursor: pointer; user-select: none; }
+  .lq-sw {
+    position: relative; flex: none; width: 92px; height: 46px; border-radius: 999px; background: var(--color-control);
+    touch-action: pan-y; -webkit-tap-highlight-color: transparent; transition: background-color 0.42s var(--ease-enter);
+  }
+  @media (width >= 48rem) and (pointer: fine) { .lq-sw { zoom: 0.7; } } /* the template's full size is for a thumb */
+  .lq-sw[aria-checked='true'] { background: var(--color-base); }
+  .lq-thumb {
+    position: absolute; left: 0; top: 50%; width: 36px; height: 36px; border-radius: 50%; background: var(--color-surface);
+    box-shadow: 0 1px 2px rgb(11 46 58 / 0.22), 0 2px 8px rgb(11 46 58 / 0.1); will-change: transform;
+  }
+
+  /* The job card. Cards lie on each other in one grid cell; the lift carries the trip and its shadow, the card is what opens. */
+  .jc { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+  .jc[data-flying] { z-index: 2; }
+  .jc[data-flying]::before { content: ''; grid-area: 1 / 1; border-radius: var(--radius-tile); background: var(--color-surface); } /* no hole in the grid when a blue card makes way */
+  .jc-lift { grid-area: 1 / 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; pointer-events: none; }
+  .jc-lift:last-child { pointer-events: auto; }
+  .jc-card { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; border-radius: var(--radius-tile); }
+  .jc-face { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 20px; border-radius: inherit; }
+  .jc-live { background: var(--color-base); color: var(--color-on-base); }
+  .jc-paper { background: var(--color-surface); color: var(--color-ink); }
+  .jc-soft { color: var(--color-on-base-mute); }
+  .jc-paper .jc-soft { color: var(--color-mute); }
+  .jc-tag { padding: 0 7px; border-radius: 5px; background: var(--color-base-hover); font: 500 0.75rem / 1.25rem var(--font-sans); }
+  .jc-paper .jc-tag { background: var(--color-sunken); }
+  .job-command { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-label) / 1.25rem var(--font-mono); }
+  .jc .job-command { padding-right: 26px; } /* room for the ellipsis while the card is a strip, which is narrower */
+  .jc-headline { font: 600 var(--text-headline) / var(--text-headline--line-height) var(--font-display); letter-spacing: -0.02em; }
+  .jc-body { margin-top: 18px; }
+  .jc-totals { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0 12px; margin-top: auto; padding-top: 12px; border-top: 1.5px dashed var(--color-slot-late); }
+  .jc-totals dd { font: 600 var(--text-headline) / var(--text-headline--line-height) var(--font-display); letter-spacing: -0.02em; white-space: nowrap; }
+  /* From when the job was added to its deadline, in slats of an hour. The clean hour is the yellow part, the line is now. */
+  .jc-track { position: relative; height: 32px; margin: 26px 0 10px; }
+  .jc-track > i, .jc-track::before, .jc-track::after { content: ''; position: absolute; opacity: 0; transition: opacity 0.16s ease; }
+  .jc-track[data-known] > i, .jc-track[data-known]::before, .jc-track[data-known]::after { opacity: 1; }
+  .jc-until { opacity: 0; transition: opacity 0.16s ease; }
+  .jc-until[data-known] { opacity: 1; }
+  .jc-track::before { inset: 0; background: linear-gradient(90deg, var(--color-slot) var(--now), var(--color-slot-late) 0); mask: repeating-linear-gradient(90deg, #000 0 calc(var(--hour) - 2px), #0000 0 var(--hour)); }
+  .jc-track > i { inset: 0 auto 0 var(--from); width: calc(var(--to) - var(--from)); background: var(--color-clean); }
+  .jc-track::after { top: -5px; bottom: -5px; left: var(--now); width: 2px; margin-left: -1px; background: var(--color-on-base); }
+  /* The only thing that loops, and only while a job really runs. */
+  .jc-light { position: relative; display: block; height: 2px; margin-top: 27px; overflow: hidden; background: rgb(140 197 212 / 0.28); }
+  .jc-light::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 25%; background: var(--color-on-base); animation: jc-pass 1.6s linear infinite; }
+  .jc-light[data-off]::after { animation-play-state: paused; }
+  /* Standing still it would look like a progress bar at 25%. */
+  [data-motion='paused'] .jc-light::after { display: none; }
+  @media (prefers-reduced-motion: reduce) { .jc-light::after { display: none; } }
+
+  .jc-actions { display: flex; flex: none; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .jc .receipt-blank { padding-bottom: 70px; } /* where the note and the buttons will be, so every line already stands in its place */
+  .jc-output {
+    flex: 1 1 0; min-height: 6rem; margin: 14px 0; padding: 10px 12px; overflow: auto; border-radius: 8px; background: var(--color-sunken);
+    font: 400 var(--text-label) / 1.25rem var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .jc-output + .jc-actions { margin-top: 0; }
+
+  /* Done: the paper comes down the blue card, and the command turns to ink where it stands. */
+  .jc-print { z-index: 1; animation: jc-print 0.42s var(--ease-enter) 0.08s both; }
+  .jc-live:has(+ .jc-print) { animation: jc-used 0.42s var(--ease-enter) 0.08s both; }
+  /* A row was pressed: the card stays, what is on it comes from the list's side. */
+  .jc-lift[data-slide='live']:has(.jc-paper) > .jc-card { --last: var(--color-base); animation: jc-last 0.22s; }
+  .jc-lift[data-slide='paper']:has(.jc-live) > .jc-card { --last: var(--color-surface); animation: jc-last 0.22s; }
+  .jc-lift[data-slide='live'] .jc-paper:not(.jc-print), .jc-lift[data-slide='paper'] .jc-live { animation: jc-over 0.22s var(--ease-enter); }
+  .jc-lift[data-slide] .jc-face:not(.jc-print) > * { animation: jc-slide 0.22s var(--ease-enter); }
+
+  /* Older receipts under the current one. */
+  .jc { isolation: isolate; }
+  .jc-edges::before, .jc-edges::after { content: ''; position: absolute; z-index: -1; height: 28px; border-radius: 0 0 var(--radius-tile) var(--radius-tile); }
+  .jc-edges::before { inset: auto 8px -6px; background: var(--color-rule); }
+  .jc-edges[data-two]::after { inset: auto 16px -12px; z-index: -2; background: color-mix(in oklab, var(--color-control) 25%, var(--color-rule)); }
+
+  .jc-totals small { font: 500 var(--text-body) / 1 var(--font-sans); letter-spacing: 0; opacity: 0.8; }
+
+  /* The Jobs tile: four rows, or the whole grid. */
+  .jt { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .jt-head { position: relative; z-index: 2; display: flex; flex: none; align-items: center; gap: 10px; height: 42px; padding: 6px 8px 0 16px; }
+  .jt-corner {
+    display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 32px; margin-left: auto; padding: 0 8px; border-radius: 8px;
+    font-size: var(--text-label); font-weight: 500; transition: background-color 0.12s ease, scale 0.1s ease;
+  }
+  .jt-corner:active { scale: 0.97; }
+  @media (hover: hover) { .jt-corner:hover { background: var(--color-sunken); } }
+  .jt-back { display: none; }
+  .jt-inside { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .jt-row, .jt-wait {
+    position: relative; display: grid; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 16px; border-top: 1px solid var(--color-rule); text-align: left;
+    transition: background-color 0.075s ease;
+  }
+  .jt-rows > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .jt-hint { padding: 0 16px 10px; color: var(--color-mute); }
+  .jt-rows { display: grid; gap: 0 12px; }
+  .jt-list { grid-template-columns: auto minmax(0, 1fr) auto minmax(3.75rem, auto); }
+  .jt-waits { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  .jt-row, .jt-wait { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .jt-rows > .jt-none { display: none; border-top: 1px solid var(--color-rule); }
+  /* One screen: the rows share the tile's height. */
+  @media (width >= 68.75rem) {
+    .jt-rows { flex: 1; min-height: 0; grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr)); }
+    .jt-rows :is(.jt-row, .jt-wait) { height: auto; }
+    .jt-rows > .jt-none { display: block; }
+  }
+  .jt-wait > i { height: 10px; border-radius: 0 3px 3px 0; background: var(--color-base); }
+  .jt-row:focus-visible, .jt-wait:focus-visible { outline-offset: -2px; }
+  @media (hover: hover) { :is(.jt-row, .jt-wait):hover { background: color-mix(in oklab, var(--color-sunken) 55%, var(--color-surface)); } }
+  .jt-row[aria-current], .jt-wait[aria-pressed='true'] { background: var(--color-sunken); }
+  .jt-row[data-new] { animation: jt-new 1.2s var(--ease-ui); }
+  .jt-unseen { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--color-base); }
+
+  .jt[data-expanded] { z-index: 3; grid-area: 1 / 1 / -1 / -1; }
+  .jt[data-expanded] .jt-head { height: 56px; padding: 0 12px 0 20px; }
+  .jt-all { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 360px; min-height: 0; border-top: 1px solid var(--color-rule); }
+  .jt-scroll { overflow: auto; }
+  .jt-scroll thead th { position: sticky; top: 0; z-index: 1; height: 36px; background: var(--color-surface); box-shadow: inset 0 -1px var(--color-rule); }
+  .jt-scroll td { height: 45px; border-bottom: 1px solid var(--color-rule); }
+  .jt-scroll tbody tr { position: relative; transition: background-color 0.075s ease; }
+  @media (hover: hover) { .jt-scroll tbody tr:not(.jt-inline):hover { background: color-mix(in oklab, var(--color-sunken) 55%, var(--color-surface)); } }
+  .jt-scroll tbody tr[data-on] { background: var(--color-sunken); }
+  .jt-pick { display: block; width: 100%; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--text-label) / 1.25rem var(--font-mono); }
+  .jt-pick::after { content: ''; position: absolute; inset: 0; }
+  .jt-pick:focus-visible { outline: none; }
+  .jt-pick:focus-visible::after { outline: 2px solid var(--color-base); outline-offset: -2px; }
+  .jt-inline { display: none; }
+  .jt-aside { min-width: 0; padding: 16px 20px 20px; border-left: 1px solid var(--color-rule); }
+  .jt-details { display: flex; flex-direction: column; gap: 14px; height: 100%; }
+  .jt-details .jc-output { flex: 0 1 auto; min-height: 0; margin: 0; }
+
+  /* Two columns and one: the list lies under the card, and opened it is a page of its own. */
+  @media (width < 68.75rem) {
+    .jc { --slide: 0 24px; --from-list: 100% 0 0 0; }
+    :has(> .jt[data-expanded]) > :not(.jt) { display: none; }
+    .jt-all { grid-template-columns: minmax(0, 1fr); }
+    .jt-aside { display: none; }
+    .jt-inline { display: table-row; background: var(--color-sunken); }
+    .jt-inline .jc-output { flex: none; max-height: 16rem; background: var(--color-surface); }
+    .jt-back { display: inline-flex; margin: 0 0 0 -8px; }
+    .jt-close { display: none; }
+    .jc-edges[data-two]::after { content: none; }
+    .jt-inside { padding-bottom: 8px; } /* a picked last row has the page's colour: keep the tile's edge under it */
+  }
+  /* Where the column is narrow the three presets still share a line. Narrower still they wrap, or scroll under a finger. */
+  @media (68.75rem <= width < 87.5rem) {
+    .nj-presets { gap: 4px; }
+    .nj-presets .chip { padding: 0 6px; }
+  }
+  @media (80rem <= width < 87.5rem) { .nj-presets .chip { flex: 1 0 auto; } }
+  @media (68.75rem <= width < 80rem) and (pointer: coarse) { .nj-presets { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
+  /* The short desktop: three rows of 104 px. */
+  @media (width >= 68.75rem) and (height < 860px) {
+    .nj { padding: 16px 20px; }
+    .gt { flex-basis: 44px; min-height: 44px; margin-top: 8px; }
+    .nj-demo { padding-top: 10px; }
+    .nj > .nj-go { margin-top: 10px; }
+    .jt-hint { padding-bottom: 6px; }
+    .jc-face { padding-block: 16px; }
+    .jc .receipt { --air: -3px; --bar: 8px; }
+    .jc .receipt-blank { padding-bottom: 64px; }
+    .jc-actions { margin-top: 8px; }
+    .jc-body { margin-top: 10px; }
+    .jc-track { height: 20px; margin: 18px 0 8px; }
+    .jc-totals { padding-top: 8px; }
+  }
+  @media (width >= 68.75rem) and (height >= 1000px) { .jc .receipt { --air: 8px; --bar: 18px; } }
+  @media (width < 48rem) {
+    .nj, .jc-face { padding: 16px; }
+    .jc { min-height: 364px; } /* a receipt's height, so nothing below moves when one arrives */
+    .nj > .nj-go { min-height: 48px; }
+    .gt { flex: none; max-height: 14rem; }
+    .gt-field, .gt-mirror { font-size: 1rem; }
+    .job-command { font-size: var(--text-body); }
+    .jt-row { gap: 8px; }
+    .jt-list { gap: 0 8px; }
+  }
+  @media (width < 22.5rem) {
+    .jc { min-height: 394px; } /* "In the 10:00 AM clean hour" takes two lines */
+    .jc-actions .chip { padding: 0 6px; }
+  }
+  @media (width < 18rem) { .jt-list { grid-template-columns: auto minmax(0, 1fr) 0 auto; } .jt-row > :nth-child(3) { visibility: hidden; } } /* doubled text: the command needs the clock's place */
+  /* Two columns beside the menu: no room for "All receipts", and "All jobs" opens the same list. */
+  @media (48rem <= width < 54rem) {
+    .jc-lift { min-height: 420px; }
+    .jc-actions .chip + .chip { display: none; }
+  }
+  @media (pointer: coarse) {
+    .chip, .jt-corner { min-height: 44px; }
+    .jc .receipt-blank { padding-bottom: 82px; }
+    .nj-key { display: none; }
+    .gt-tab::before { content: 'Use'; }
+  }
+}
+
+@keyframes jt-new { from { background-color: var(--color-rule); } }
+@keyframes jobs-in { from { opacity: 0; } }
+@keyframes jc-pass { from { translate: -100%; } to { translate: 400%; } }
+@keyframes jc-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes jc-used { from { clip-path: inset(0); } to { clip-path: inset(calc(100% - 1px) 0 0 0); } } /* a pixel under the paper, so no gap shows */
+@keyframes jc-over { from { clip-path: inset(var(--from-list, 0 100% 0 0)); } to { clip-path: inset(0); } }
+@keyframes jc-last { from, to { background-color: var(--last); } } /* the last card's colour, only while it is being covered */
+@keyframes jc-slide { from { opacity: 0; translate: var(--slide, -24px 0); } }
+@keyframes nj-word { from { opacity: 0; transform: translateY(0.6em); } }
+@keyframes nj-turn { to { rotate: 1turn; } }

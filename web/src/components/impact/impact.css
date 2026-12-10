@@ -1,0 +1,132 @@
+/* Loaded before index.css, so the order of Tailwind's layers has to be said here too. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ---- Receipt: one printed column with a dashed fold above and below the lines. The lines share out the spare height. */
+  .receipt {
+    --air: 0px; /* extra room between the printed lines */
+    --bar: 10px;
+    --fold: 1.5px dashed color-mix(in srgb, var(--color-ink) 34%, transparent);
+    display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; color: var(--color-ink);
+  }
+  .receipt-when { display: flex; justify-content: space-between; gap: 0 12px; font-size: var(--text-label); line-height: 1.3125rem; color: var(--color-mute); }
+  .receipt-lines { display: grid; flex: 1; align-content: space-between; gap: calc(10px + var(--air)); margin-block: calc(11px + var(--air)) calc(12px + var(--air)); padding-top: calc(11px + var(--air)); border-top: var(--fold); }
+  .receipt-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  @media (width < 18rem) { .receipt-line { flex-wrap: wrap; gap: 0 12px; } .receipt-line > :last-child { margin-left: auto; } }
+  .receipt-line > :last-child { flex: none; font: 500 var(--text-body) / 1.25rem var(--font-mono); letter-spacing: -0.02em; white-space: nowrap; }
+  .receipt-bar { display: block; height: var(--bar); margin-top: 3px; border-radius: 0 2px 2px 0; background: var(--color-control); transform-origin: left; }
+  .receipt-hour { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: none; }
+  .receipt-hour i { border-radius: 1px; background: var(--color-clean); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 45%, transparent); }
+  .receipt footer { padding-top: calc(10px + var(--air)); border-top: var(--fold); }
+  .receipt-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; font-weight: 600; }
+  .receipt-total p:first-child > span { display: block; font-size: var(--text-label); line-height: 1.125rem; font-weight: 400; color: var(--color-mute); }
+  .receipt-total p:last-child { font: 600 var(--text-display) / 2.375rem var(--font-mono); letter-spacing: -0.045em; white-space: nowrap; }
+  .receipt-note { margin-top: 6px; font-size: var(--text-label); line-height: 1.125rem; color: var(--color-mute); }
+
+  .receipt-blank { color: var(--color-mute); }
+  .receipt-blank .receipt-bar { visibility: hidden; }
+  .receipt-blank .receipt-total p:last-child { font-size: var(--text-body); }
+  .receipt[data-stage]:not([data-stage='done']) .receipt-bar { animation: receipt-bar 0.6s 0.2s cubic-bezier(0.19, 1, 0.22, 1) backwards; }
+  :is(.receipt[data-stage='bars'], .unseen) :is(.receipt-line > :last-child, .receipt-total span, .receipt-total p:last-child) { opacity: 0; } /* a figure with its unit */
+
+  /* ---- Impact: the same 12 columns and six rows as Schedule, then receipts for as long as there are any. */
+  .impact { container: impact / inline-size; --row: max(6.5rem, (100svh - 156px) / 6); }
+  .impact-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .impact-grid > * { grid-column: 1 / -1; }
+  .impact-grid > .campus, .impact-grid > .model { grid-column: span 6; align-self: stretch; }
+  .receipts { display: flex; flex-direction: column; align-self: stretch; scroll-margin-top: 12px; }
+  .impact-list { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  /* Here it is a paper of its own, with teeth where the printer cut it. Its print stands as far in as in the job card it comes from. */
+  .impact-list .receipt {
+    --air: 4px; --tooth: 14px; --tear: 7px;
+    padding: 20px 20px calc(18px + var(--tear)); border-radius: 4px 4px 0 0; background: var(--color-surface);
+    mask:
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--tear) + 0.5px) no-repeat,
+      conic-gradient(from -45deg at 50% 100%, #000 0 90deg, #0000 0) 50% 100% / var(--tooth) var(--tear) repeat-x;
+  }
+  @media (width < 48rem) { .impact-list .receipt { padding-inline: 16px; } }
+  @container impact (width >= 62rem) {
+    .impact-grid > .backtest, .impact-grid > .receipts { grid-column: span 8; }
+    .impact-grid > .campus, .impact-grid > .model { grid-column: span 4; }
+    .backtest, .campus { min-height: calc(4 * var(--row) + 36px); align-self: stretch; }
+    .model { min-height: calc(2 * var(--row) + 12px); }
+    /* Receipts run on down the page, and the model they rest on stays beside them. */
+    .impact-grid > .model { order: 1; position: sticky; top: 20px; align-self: start; }
+    .impact-grid > .receipts:only-child, .impact-grid > .offline, .impact-grid > .offline ~ .receipts { grid-column: 1 / -1; }
+    .offline ~ .receipts .impact-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container impact (width < 40rem) {
+    .impact-grid > .campus, .impact-grid > .model { grid-column: 1 / -1; }
+    .impact-list { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* ---- Backtest. Each row is one radio button that happens to carry a bar and four figures. */
+  .backtest { display: flex; flex-direction: column; padding: 20px; }
+  .backtest-rows { --cols: 6.75rem minmax(0, 1fr) 4rem 7.25rem 7.25rem 6.25rem; display: flex; flex: 1; flex-direction: column; margin: 0 -8px; padding-top: 16px; }
+  .backtest-head, .backtest-row { display: grid; grid-template-columns: var(--cols); align-items: center; padding-inline: 8px; text-align: right; }
+  .backtest-head > :first-child, .backtest-row > :nth-child(2) { text-align: left; }
+  .backtest-head { margin-top: auto; padding-bottom: 8px; font-size: var(--text-label); line-height: 1.125rem; color: var(--color-on-base-mute); }
+  .backtest-head i { display: inline-block; margin-right: 6px; }
+  .backtest-row { position: relative; flex: 1; min-height: 44px; max-height: clamp(44px, 5.8vh, 64px); border-radius: 8px; cursor: pointer; color: var(--color-on-base-mute); transition: background-color 0.12s ease, color 0.12s ease; }
+  .backtest-row::before { content: ''; position: absolute; inset: 0 8px auto; border-top: 1px solid rgb(140 197 212 / 0.2); }
+  .backtest-row:hover { background: rgb(140 197 212 / 0.1); }
+  .backtest-row:has(:checked) { background: rgb(140 197 212 / 0.16); color: var(--color-on-base); }
+  .backtest-row:has(:focus-visible) { outline: 2px solid var(--color-on-base); outline-offset: -2px; }
+  .backtest-name { display: flex; align-items: center; gap: 10px; font-weight: 500; white-space: nowrap; }
+  .backtest-name::before { content: ''; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--color-slot); transition: border-width 0.12s ease; }
+  :checked + .backtest-name::before { border-width: 5px; border-color: var(--color-on-base); }
+  .backtest-bar { position: relative; height: 14px; margin-right: 12px; }
+  .backtest-bar > :first-child { position: absolute; inset: 0 auto 0 0; border-radius: 0 3px 3px 0; background: var(--color-slot); opacity: 0.6; transition: opacity 0.24s var(--ease-enter); }
+  .backtest-row:has(:checked) .backtest-bar > :first-child { opacity: 1; }
+  .backtest-bar > :last-child { position: absolute; inset-block: -4px; width: 2px; background: var(--color-on-base); }
+  @container impact (width < 46rem) {
+    .backtest { padding: 16px; }
+    .backtest-rows { --cols: minmax(0, 1fr) 3rem 3.75rem 4.375rem 3.75rem; }
+    .backtest-head { align-items: end; }
+    .backtest-head > :nth-child(2) { display: none; }
+    .backtest-row { padding-block: 10px; row-gap: 8px; }
+    .backtest-bar { grid-area: 2 / 1 / 3 / -1; height: 8px; margin: 0 0 4px 26px; }
+  }
+
+  /* At 320 px the name takes a line of its own. */
+  @container impact (width < 21rem) {
+    .backtest-rows { --cols: repeat(4, minmax(0, 1fr)); }
+    .backtest-head > :first-child { display: none; }
+    .backtest-name { grid-column: 1 / -1; }
+    .backtest-bar { grid-row: 3; margin-left: 0; }
+  }
+
+  /* The bars get a little thicker when the tile is as tall as the one beside it. */
+  .model dl { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 12px; padding-block: 12px; }
+  .model dl > div { flex: 1 1 35px; max-height: 3rem; display: flex; flex-direction: column; }
+  .model i { flex: 1; min-height: 10px; margin-top: 4px; border-radius: 0 3px 3px 0; }
+
+  .sum { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .sum > :nth-child(even) { text-align: right; white-space: nowrap; font-weight: 600; color: var(--color-ink); }
+
+  /* A receipt nobody has seen yet waits blank, so it prints in front of the reader and not before. */
+  .unseen .receipt-bar { transform: scaleX(0); }
+
+  /* ---- Method: a reading column, with the way round it and the one button held beside it. */
+  .method { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  .method-aside { padding: 16px; }
+  .method-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; margin: 12px -8px 0; }
+  .method-list button { min-height: 44px; padding: 6px 8px; border-radius: 8px; text-align: left; font-weight: 500; color: var(--color-mute); transition: background-color 0.12s ease, color 0.12s ease; }
+  .method-list button:hover { background: var(--color-sunken); color: var(--color-ink); }
+  .method-text { padding: 20px 16px 28px; font-size: var(--text-prose); line-height: 1.625rem; }
+  .method-text > section { max-width: 36rem; margin-inline: auto; scroll-margin-top: 20px; } /* about 68 characters */
+  .method-text > section + section { margin-top: 2.25rem; }
+  .method-text h2 { margin-bottom: 0.5rem; font: 600 var(--text-headline) / var(--text-headline--line-height) var(--font-display); letter-spacing: -0.02em; outline: none; overflow-wrap: anywhere; }
+  .method-text p + p { margin-top: 0.875rem; }
+  @media (width >= 64rem) {
+    .method { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .method-text { grid-column: span 8; }
+    .method > .method-aside { order: 1; grid-column: span 4; position: sticky; top: 20px; padding: 20px; }
+    .method-list { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+    .method-list button { min-height: 36px; }
+    .method-list [aria-current] { background: var(--color-sunken); color: var(--color-ink); font-weight: 600; }
+    .method-text { padding: 36px 40px 48px; }
+  }
+}
+
+@keyframes receipt-bar { from { transform: scaleX(0); } }

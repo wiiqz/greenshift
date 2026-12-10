@@ -154,13 +154,13 @@ export function LiqToggle({ on, onChange, label, children }: {
   useEffect(() => control.current?.set(on), [on])
 
   return (
-    <div data-element="liq-toggle" className="hf-lq">
-      <label htmlFor={id} className="hf-lq-text">
+    <div data-element="liq-toggle" className="lq">
+      <label htmlFor={id} className="lq-text">
         <span id={`${id}-name`} className="font-medium">{label}</span>
         <span id={`${id}-sub`} className="num text-label text-mute">{children}</span>
       </label>
-      <button ref={sw} id={id} type="button" role="switch" aria-checked={on} aria-labelledby={`${id}-name`} aria-describedby={`${id}-sub`} className="hf-lq-sw">
-        <span ref={thumb} aria-hidden className="hf-lq-thumb" />
+      <button ref={sw} id={id} type="button" role="switch" aria-checked={on} aria-labelledby={`${id}-name`} aria-describedby={`${id}-sub`} className="lq-sw">
+        <span ref={thumb} aria-hidden className="lq-thumb" />
       </button>
     </div>
   )

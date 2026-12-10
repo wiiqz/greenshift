@@ -6,7 +6,7 @@
  * exactly over the field; its typed part is transparent. Tab takes all of it, the right arrow takes one word, pressing a
  * grey word takes it up to there, Esc sends it away until you type again. Tab is only taken while a suggestion shows.
  */
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type RefObject } from 'react'
 import { still } from './ui'
 
 const PAUSE_MS = 250
@@ -26,8 +26,8 @@ function attach(field: HTMLTextAreaElement, mirror: HTMLElement, hint: HTMLEleme
     drawn = showing()
     const all = tokens(rest), visible = drawn ? all.slice(0, shown) : []
     mirror.innerHTML = `<span>${escape(field.value)}</span>${visible.map((t, i) =>
-      `<span class="hf-gt-w" data-i="${i}"${i >= from ? ' data-in' : ''}>${escape(t)}</span>`).join('')}${
-      visible.length && shown >= all.length ? `<kbd class="hf-gt-tab"${from < Infinity ? ' data-in' : ''}></kbd>` : ''}​`
+      `<span class="gt-word" data-i="${i}"${i >= from ? ' data-in' : ''}>${escape(t)}</span>`).join('')}${
+      visible.length && shown >= all.length ? `<kbd class="gt-tab"${from < Infinity ? ' data-in' : ''}></kbd>` : ''}​`
     hint.textContent = visible.length ? 'Suggestion available, Tab to accept.' : ''
   }
   function streamIn() {
@@ -113,7 +113,7 @@ function attach(field: HTMLTextAreaElement, mirror: HTMLElement, hint: HTMLEleme
   }
   // On click, not on touch-down: a scroll that starts on a grey word takes nothing.
   function press(e: MouseEvent) {
-    const word = (e.target as Element).closest<HTMLElement>('.hf-gt-w, .hf-gt-tab')
+    const word = (e.target as Element).closest<HTMLElement>('.gt-word, .gt-tab')
     if (word) accept(word.dataset.i ? Number(word.dataset.i) + 1 : Infinity)
   }
   const keepFocus = (e: MouseEvent) => e.preventDefault()
@@ -154,8 +154,12 @@ function attach(field: HTMLTextAreaElement, mirror: HTMLElement, hint: HTMLEleme
   }
 }
 
-export function GhostText({ id, value, onChange, from, invalid, describedBy }: {
+export function GhostText({ id, box, away, value, onChange, from, invalid, describedBy }: {
   id: string
+  /** The bordered box round the field. */
+  box: RefObject<HTMLElement>
+  /** The text has left as a card: the field looks empty until that card has landed. */
+  away: boolean
   value: string
   onChange: (value: string) => void
   /** Commands to complete from, best first. */
@@ -180,14 +184,14 @@ export function GhostText({ id, value, onChange, from, invalid, describedBy }: {
   useEffect(() => control.current?.sync(), [value])
 
   return (
-    <div data-element="ghost-text">
-      <div className="hf-gt-box mt-1.5">
-        <textarea ref={field} id={id} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)}
-          className="field hf-gt-field" aria-invalid={invalid} aria-describedby={`${describedBy} ${hintId}`} />
-        <div ref={mirror} aria-hidden className="hf-gt-mirror" />
+    <>
+      <div ref={box as RefObject<HTMLDivElement>} data-element="ghost-text" data-away={away || undefined} data-invalid={invalid || undefined} className="gt">
+        <textarea ref={field} id={id} rows={1} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)}
+          className="gt-field" aria-invalid={invalid} aria-describedby={`${describedBy} ${hintId}`} />
+        <div ref={mirror} aria-hidden className="gt-mirror" />
       </div>
       <p ref={hint} id={hintId} className="sr-only" />
       <p ref={live} aria-live="polite" className="sr-only" />
-    </div>
+    </>
   )
 }
