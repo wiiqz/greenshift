@@ -46,3 +46,13 @@ Moments: dragging the deadline and watching the yellow hour jump.
 | Car emissions | 400 g CO2 per mile | EPA, Greenhouse Gas Emissions from a Typical Passenger Vehicle |
 | Emission factors | per fuel | IPCC AR5 WG3 Annex III, Table A.III.2 |
 | Workstation load | 250 W | Assumption, stated in the UI |
+
+## Checks, Dec 10, 2026
+**Run and passing:** build and types; `smoke-test` on all three views (plain, MOBILE, REDUCED, NOGL); `tells-scan --profile product` 1.5; `contrast-pairs`; `layout-defects`; `page-checks`; `break-test`; widths 320 to 1920 and 200% text; keyboard pass; README followed word for word in a fresh clone; a demo job, a queued job, a failed job and an unsupported location against the live API.
+
+**Tells kept, with reasons**
+- 10.9, small text over budget: an Operate surface needs its axis, unit and column labels (`product-ui.md` section 3).
+- dataviz `validate_palette` on yellow and light blue over the panel: colour-blind separation, normal vision and contrast pass. Its lightness and chroma rules fail, but they are for telling several series apart, and this is one series with one highlight.
+- 33.5, soft 404: the Vite dev server answers every path with the app. There are no paths to miss, because views use the hash.
+
+**Not run:** finish review by a fresh agent, the owner's eye, Safari, Firefox, real phones, Lighthouse, and screens for very long job lists and the backup model.

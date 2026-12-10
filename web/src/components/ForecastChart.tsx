@@ -67,7 +67,14 @@ export function ForecastChart({ slots, plan, deadlineHours, place }: {
   const bar = (props: { x?: number; y?: number; width?: number; height?: number; index?: number }) => {
     const i = props.index ?? 0
     const fill = i >= plan.from && i < plan.to ? 'var(--color-clean)' : i < late ? 'var(--color-slot)' : 'var(--color-slot-late)'
-    return <Rectangle x={props.x} y={props.y} width={props.width} height={props.height} fill={fill} radius={[1.5, 1.5, 0, 0]} />
+    const { x = 0, y = 0, width = 0, height = 0 } = props
+    return (
+      <g>
+        <Rectangle x={x} y={y} width={width} height={height} fill={fill} radius={[1.5, 1.5, 0, 0]} />
+        {/* The dim bars alone are 1.6:1 on the panel, so a bright top edge carries their shape. */}
+        {i >= late && <rect x={x} y={y} width={width} height={2} fill="var(--color-slot)" />}
+      </g>
+    )
   }
 
   const toggle = 'min-h-8 rounded-control border border-slot/50 px-2.5 text-label font-medium text-on-base transition-colors hover:border-on-base aria-pressed:border-on-base aria-pressed:bg-on-base aria-pressed:text-base max-md:min-h-11'
@@ -113,7 +120,7 @@ export function ForecastChart({ slots, plan, deadlineHours, place }: {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-label text-on-base-mute">
             <p className="mr-auto">Texas grid, g <Co2e /> per kWh</p>
             <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[2px] bg-clean" />Cleanest hour, {time(plan.start)} to {time(plan.end)}</span>
-            {late < slots.length && <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[2px] bg-slot-late" />After your deadline</span>}
+            {late < slots.length && <span className="flex items-center gap-1.5"><i className="size-2.5 border-t-2 border-slot bg-slot-late" />After your deadline</span>}
           </div>
           <div className="mt-1 h-60 max-md:h-52">
             <ResponsiveContainer>
