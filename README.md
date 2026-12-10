@@ -8,9 +8,9 @@ The same job causes more or less CO2e depending on when it runs. Over the past y
 
 | Deadline | CO2e cut | Best possible |
 |---|---|---|
-| 8 hours | 11.6% | 13.3% |
-| 12 hours | 17.0% | 18.8% |
-| 24 hours | 24.3% | 26.7% |
+| 8 hours | 11.8% | 13.3% |
+| 12 hours | 17.2% | 18.8% |
+| 24 hours | 24.5% | 26.7% |
 
 Reproduce it with `python -m wattwindow.carbon.evaluate`.
 
