@@ -45,7 +45,7 @@ Moments: dragging the deadline and watching the yellow hour jump.
 | Noon 55% wind and solar, 8 PM 64% gas and coal | past 8,760 hours to Dec 9, 2026 | `data/carbon/ercot.csv.gz`, hourly shares averaged |
 | Car emissions | 400 g CO2 per mile | EPA, Greenhouse Gas Emissions from a Typical Passenger Vehicle |
 | Emission factors | per fuel | IPCC AR5 WG3 Annex III, Table A.III.2 |
-| Workstation load | 250 W | Assumption, stated in the UI |
+| Power per machine | 77 W, adjustable | Assumption, stated in the UI: 12 W idle + 65 W processor, the same figure `telemetry` and `wattwindow report` use. Replaces the spec's 250 W, which has no source |
 
 ## Checks, Dec 10, 2026
 **Run and passing:** build and types; `smoke-test` on all three views (plain, MOBILE, REDUCED, NOGL); `tells-scan --profile product` 1.5; `contrast-pairs`; `layout-defects`; `page-checks`; `break-test`; widths 320 to 1920 and 200% text; keyboard pass; README followed word for word in a fresh clone; a demo job, a queued job, a failed job and an unsupported location against the live API.

@@ -4,8 +4,9 @@ import type { Deadline, Job, Validation } from '../types'
 import { Co2e, Range } from './ui'
 
 /** EPA, "Greenhouse Gas Emissions from a Typical Passenger Vehicle". */
-export const CAR_G_PER_MILE = 400
-export const WORKSTATION_KW = 0.25
+const CAR_G_PER_MILE = 400
+/** Same starting point as `wattwindow report`, so both show the same estimate. */
+const CAMPUS = { machines: 500, hours: 15, watts: 77, deadline: '8h' as Deadline }
 const DEADLINES: Deadline[] = ['4h', '8h', '12h', '24h']
 
 export function ImpactView({ jobs, validation, onSchedule }: {
@@ -92,19 +93,23 @@ function BacktestPanel({ v }: { v: Validation }) {
 }
 
 function ScaleSimulator({ v }: { v: Validation }) {
-  const [machines, setMachines] = useState(40)
-  const [hours, setHours] = useState(15)
-  const [deadline, setDeadline] = useState<Deadline>('24h')
+  const [machines, setMachines] = useState(CAMPUS.machines)
+  const [hours, setHours] = useState(CAMPUS.hours)
+  const [watts, setWatts] = useState(CAMPUS.watts)
+  const [deadline, setDeadline] = useState(CAMPUS.deadline)
   const b = v.backtest[deadline]
-  const kwh = machines * hours * 52 * WORKSTATION_KW
+  const kwh = machines * hours * 52 * (watts / 1000)
   const saved = kwh * (b.run_now_gco2_kwh - b.scheduled_gco2_kwh)
   const [value, unit] = grams(saved)
   return (
     <section aria-labelledby="scale" className="panel grid grid-cols-1 lg:grid-cols-2">
       <div className="space-y-5 p-5 max-md:p-4">
-        <h2 id="scale" className="text-title font-semibold">What a lab would save in a year</h2>
+        <h2 id="scale" className="text-title font-semibold">What a campus could save in a year</h2>
         <Range id="machines" label="Machines" value={machines} min={1} max={500} shown={whole(machines)} onChange={setMachines} />
         <Range id="hours" label="Flexible compute per machine" value={hours} min={1} max={80} shown={`${hours} h a week`} onChange={setHours} />
+        <Range id="watts" label="Power per machine" value={watts} min={20} max={600} shown={`${watts} W`} onChange={setWatts}>
+          <p className="text-label text-mute">77 W is what we assume for a processor at full load. Set it higher for machines with a GPU.</p>
+        </Range>
         <fieldset>
           <legend className="font-medium">Jobs can wait up to</legend>
           <div className="mt-2 grid grid-cols-4 overflow-hidden rounded-control border border-control">
@@ -123,7 +128,7 @@ function ScaleSimulator({ v }: { v: Validation }) {
           avoided a year, about the same as {whole(saved / CAR_G_PER_MILE)} miles in an average car.
         </p>
         <p className="mt-4 max-w-[56ch] text-label text-mute">
-          {whole(kwh)} kWh a year at an assumed 250 W per machine, times the {whole(b.run_now_gco2_kwh - b.scheduled_gco2_kwh)} g per kWh that a{' '}
+          {whole(kwh)} kWh a year, times the {whole(b.run_now_gco2_kwh - b.scheduled_gco2_kwh)} g per kWh that a{' '}
           {parseInt(deadline)}-hour deadline saved in the backtest. The backtest covers June to December, so a full year may
           differ. Car figure: EPA, 400 g <Co2e /> per mile.
         </p>
