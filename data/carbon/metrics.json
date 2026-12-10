@@ -82,5 +82,45 @@
       "percent_saved_with_perfect_foresight": 26.7,
       "percent_of_jobs_made_dirtier": 10.4
     }
+  },
+  "walk_forward_monthly": {
+    "note": "Retrained on all earlier hours at the start of each test month.",
+    "mae": 22.3,
+    "r2": 0.852,
+    "bias": 1.8,
+    "backtest": {
+      "4h": {
+        "jobs": 4588,
+        "run_now_gco2_kwh": 330.6,
+        "scheduled_gco2_kwh": 312.0,
+        "percent_saved": 5.6,
+        "percent_saved_with_perfect_foresight": 6.7,
+        "percent_of_jobs_made_dirtier": 15.0
+      },
+      "8h": {
+        "jobs": 4584,
+        "run_now_gco2_kwh": 330.4,
+        "scheduled_gco2_kwh": 291.6,
+        "percent_saved": 11.8,
+        "percent_saved_with_perfect_foresight": 13.3,
+        "percent_of_jobs_made_dirtier": 13.1
+      },
+      "12h": {
+        "jobs": 4580,
+        "run_now_gco2_kwh": 330.4,
+        "scheduled_gco2_kwh": 273.7,
+        "percent_saved": 17.1,
+        "percent_saved_with_perfect_foresight": 18.8,
+        "percent_of_jobs_made_dirtier": 10.3
+      },
+      "24h": {
+        "jobs": 4568,
+        "run_now_gco2_kwh": 330.2,
+        "scheduled_gco2_kwh": 249.0,
+        "percent_saved": 24.6,
+        "percent_saved_with_perfect_foresight": 26.7,
+        "percent_of_jobs_made_dirtier": 7.4
+      }
+    }
   }
 }

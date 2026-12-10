@@ -308,6 +308,10 @@ def build_report_markdown() -> str:
     yearly_t = weekly_kg * 52 / 1000.0
 
     if real:
+        wf = real.get("walk_forward_monthly")
+        wf_row = (f"| **WattWindow model, retrained monthly** (R^2 {wf['r2']:.3f}, bias {wf['bias']:+.1f}); "
+                  f"the live model is refitted on all data up to the latest refresh | **{wf['mae']:.1f}** |\n"
+                  if wf else "")
         bt = real.get("backtest", {})
         ft = real.get("backtest_fixed_timetable", {})
         bt_rows = "\n".join(
@@ -320,8 +324,8 @@ Trained on {real['train']['hours']:,} hours ({real['train']['from'][:10]} to {re
 
 | Forecaster | MAE (gCO2e/kWh) |
 |---|---|
-| **WattWindow model** (R^2 {real['r2']:.3f}, bias {real['bias']:+.1f}) | **{real['mae']:.1f}** |
-| Same hour yesterday | {real['mae_same_hour_yesterday']:.1f} |
+| **WattWindow model, trained once** (R^2 {real['r2']:.3f}, bias {real['bias']:+.1f}) | **{real['mae']:.1f}** |
+{wf_row}| Same hour yesterday | {real['mae_same_hour_yesterday']:.1f} |
 | Fixed monthly timetable | {real['mae_fixed_timetable']:.1f} |
 
 **Backtest:** a one-hour job submitted every hour of the test period; the model chose when it ran, and the choice was scored against the real generation mix.

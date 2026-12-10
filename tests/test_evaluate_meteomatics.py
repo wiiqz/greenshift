@@ -45,3 +45,19 @@ def test_switch_needs_lower_error_and_no_less_saving(sample, monkeypatch, live_m
     monkeypatch.setattr(em, "_score", lambda *a, **k: next(scores))
     monkeypatch.setattr(em, "fit", lambda *a, **k: None)
     assert em.compare(sample, sample, train_end=TRAIN_END)["decision"] == expected
+
+
+def test_walk_forward_only_uses_earlier_hours(sample, monkeypatch):
+    from wattwindow.carbon import evaluate as ev
+    seen = []
+    real_fit = ev.fit
+
+    def spy(df, region, **k):
+        seen.append(df.index.max())
+        return real_fit(df, region, max_iter=20)
+    monkeypatch.setattr(ev, "fit", spy)
+    pred = ev.walk_forward(sample, ERCOT, start=TRAIN_END)
+    assert len(pred) == int((sample.index >= TRAIN_END).sum())
+    months = pd.date_range(TRAIN_END, sample.index.max(), freq="MS")
+    assert len(seen) == len(months)
+    assert all(last < month for last, month in zip(seen, months))   # never trained on the future
