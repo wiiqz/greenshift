@@ -12,3 +12,4 @@ models/*.joblib
 data/raw/
 node_modules/
 web/dist/
+models/metrics.json
