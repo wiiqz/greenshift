@@ -31,7 +31,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The first forecast takes a few seconds because the model trains when it is first used. If the API isn't running, the dashboard shows a recorded forecast and simulated jobs, both labelled as sample data.
+Open http://localhost:5173 for the landing page, or go straight to the dashboard at http://localhost:5173/app/. The first forecast takes a few seconds because the model trains when it is first used. If the API isn't running, the dashboard shows a recorded forecast and simulated jobs, both labelled as sample data.
 
 `POST /api/jobs` runs shell commands on your computer, so keep the API on `127.0.0.1`.
 
@@ -59,14 +59,15 @@ Each finished job prints an Impact Receipt with the grid intensity now and in th
 |---|---|
 | Carbon model and clean-hour scheduler, trained on real grid data | `wattwindow/carbon/` |
 | API, job runner, energy readings, database, command line | `wattwindow/` |
-| Dashboard | `web/` |
+| Landing page | `web/src/landing/` |
+| Dashboard | `web/app/`, `web/src/` |
 
 ## Limitations
 - Texas only. We tried California, but the model did worse there than assuming today repeats yesterday.
 - We use the grid's average carbon intensity. The true effect of moving one job depends on which power plant responds to it.
 - Most of the cut comes from being willing to wait. A fixed timetable that always picks the usually cleanest hour gets 22.9% with a 24-hour deadline.
 - 7.8% of jobs with a 24-hour deadline ended up in a dirtier hour than if they had started right away.
-- Energy per job is estimated from processor load unless the computer has an NVIDIA power sensor.
+- Energy per job is estimated from processor load. If the computer has an NVIDIA power sensor, its reading for the graphics card is added.
 - Demo mode runs a job immediately, so its saving is projected.
 
 ## Credits
@@ -74,5 +75,6 @@ Each finished job prints an Impact Receipt with the grid intensity now and in th
 - Weather forecasts: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
 - Emission factors: [IPCC AR5 WG3 Annex III](https://www.ipcc.ch/site/assets/uploads/2018/02/ipcc_wg3_ar5_annex-iii.pdf), Table A.III.2
 - Car emissions: [U.S. EPA](https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle)
-- Typeface: Red Hat Text, SIL Open Font License
+- Typefaces: Red Hat Display and Red Hat Text, SIL Open Font License
+- The time ruler, slider and switch are adapted from [Bencho](https://github.com/cabralorenzo/bencho) by Lorenzo Cabra, MIT ([licence](web/public/LICENSE-bencho.txt))
 - Built with help from Claude Code

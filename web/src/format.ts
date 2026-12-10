@@ -1,3 +1,5 @@
+import type { Job } from './types'
+
 export const ZONE = 'America/Chicago'
 
 const clock = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hour: 'numeric', minute: '2-digit' })
@@ -38,6 +40,9 @@ export function wattHours(wh: number): string {
   if (wh < 0.1) return `${fixed(wh * 1000)} mWh`
   return wh >= 1000 ? `${fixed(wh / 1000)} kWh` : `${fixed(wh)} Wh`
 }
+
+/** How a job's energy is known. A sample job used none, so its figure only holds the place. */
+export const energyMethod = (job: Job) => (job.data_source === 'sample' ? 'placeholder' : job.energy_method ?? 'estimated')
 
 export const whole = (n: number) => Math.round(n).toLocaleString('en-US')
 export const percent = (n: number) => `${Math.abs(n) < 10 ? n.toFixed(1) : Math.round(n)}%`

@@ -1,0 +1,12 @@
+/* Linked from the page's head, so the first paint is already styled. */
+@import './sections/nav/section.css';
+@import './sections/hero/section.css';
+@import './sections/film/section.css';
+@import './sections/year/section.css';
+@import './sections/try/section.css';
+@import './sections/job/section.css';
+@import './sections/results/section.css';
+@import './sections/lab/section.css';
+@import './sections/lab/wake-slider.css';
+@import './sections/questions/section.css';
+@import './sections/close/section.css';

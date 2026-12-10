@@ -1,82 +1,62 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/red-hat-text/wght.css';
+@import './tokens.css';
+@import '@fontsource-variable/red-hat-display/wght.css';
+@import '@fontsource-variable/red-hat-mono/wght.css';
 
-@theme {
-  --font-sans: 'Red Hat Text Variable', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-
-  --color-*: initial;
-  --color-ground: #f3f9f6;
-  --color-surface: #fbfdfc;
-  --color-sunken: #e8f1ee;
-  --color-rule: #cfdedd;
-  --color-control: #71898f;
-  --color-ink: #0b2e3a;
-  --color-mute: #4c626b;
-  --color-base: #00506a;
-  --color-base-hover: #003f54;
-  --color-on-base: #f3f9f6;
-  --color-on-base-mute: #b5dbe4;
-  --color-slot: #8cc5d4;
-  --color-slot-late: #2f7188;
-  --color-clean: #ffdd00;
-  --color-danger: #a8271f;
-
-  /* 14px x 1.2 */
-  --text-*: initial;
-  --text-label: 0.8125rem;
-  --text-label--line-height: 1.125rem;
-  --text-body: 0.875rem;
-  --text-body--line-height: 1.3125rem;
-  --text-prose: 1rem;
-  --text-prose--line-height: 1.5625rem;
-  --text-title: 1.05rem;
-  --text-title--line-height: 1.5rem;
-  --text-headline: 1.512rem;
-  --text-headline--line-height: 1.875rem;
-  --text-display: 1.814rem;
-  --text-display--line-height: 2.125rem;
-
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --ease-ui: cubic-bezier(0.215, 0.61, 0.355, 1);
-  --default-transition-duration: 160ms;
-  --default-transition-timing-function: var(--ease-ui);
+@theme static {
+  --font-display: 'Red Hat Display Variable', 'Red Hat Text Variable', system-ui, sans-serif;
+  /* One mono for commands, from the field they are typed in to the receipt. */
+  --font-mono: 'Red Hat Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* The landing hero's ground. Here it belongs to the forecast panel only. */
+  --color-night: #00384b;
+  /* One more step of 14px x 1.2, for the one answer on a page. */
+  --text-answer: 2.612rem;
+  --text-answer--line-height: 1.04;
+  --text-answer--letter-spacing: -0.03em;
+  /* The dashboard's page takes the sunken tone, so tiles stand out by tone and need no outline. */
+  --color-page: #e8f1ee;
+  --radius-tile: 14px;
+  --radius-control: 8px;
+  --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
-  html { background: var(--color-ground); color: var(--color-ink); scrollbar-gutter: stable; }
+  html { background: var(--color-page); color: var(--color-ink); scrollbar-gutter: stable; }
   body { font: 400 var(--text-body) / var(--text-body--line-height) var(--font-sans); -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
-  sub { font-size: 0.72em; line-height: 0; vertical-align: -0.2em; }
+  sub { position: static; font-size: 0.7em; line-height: 0; vertical-align: -0.24em; } /* Tailwind lowers it too, with `bottom` */
   ::selection { background: var(--color-clean); color: var(--color-ink); }
   :focus-visible { outline: 2px solid var(--color-base); outline-offset: 2px; }
-  .on-base :focus-visible, .on-base:focus-visible { outline-color: var(--color-clean); }
+  .on-base :focus-visible, .on-base:focus-visible { outline-color: var(--color-on-base); }
   button, summary, select, [type='range'], [type='checkbox'] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
 }
 
 @utility btn {
-  @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-control px-3.5 font-semibold transition-colors max-md:min-h-11;
+  @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-control px-3.5 font-semibold max-md:min-h-11 pointer-coarse:min-h-11;
+  @apply press;
+}
+/* What can be pressed answers: a tint on hover, a little give on press. Nothing else does. */
+@utility press {
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, scale 0.1s ease;
+  &:active:not(:disabled) { scale: 0.97; }
 }
 @utility num { font-variant-numeric: tabular-nums lining-nums; }
 
 @layer components {
+  .tile { position: relative; min-width: 0; border-radius: var(--radius-tile); background: var(--color-surface); }
   .btn-primary { @apply btn bg-base text-on-base hover:bg-base-hover active:bg-ink disabled:bg-mute; }
   .btn-quiet { @apply btn border border-control/60 bg-surface font-medium hover:border-base hover:bg-sunken active:bg-rule; }
   .field {
     @apply w-full rounded-control border border-control bg-surface px-3 py-2 transition-colors hover:border-base max-md:min-h-11 max-md:text-prose;
   }
   .field[aria-invalid='true'] { @apply border-danger; }
-  /* Chart beside form; the form drops below when the chart would get under 36rem, at any text size. */
-  .split { @apply flex flex-wrap gap-5; }
-  .split > * { min-width: 0; flex: 1 1 min(21rem, 100%); }
-  .split > :first-child { flex: 999 1 min(36rem, 100%); }
 
-  .panel { @apply rounded-panel border border-rule bg-surface; }
-
-  .range { @apply h-6 w-full appearance-none rounded-control bg-transparent max-md:h-11; --fill: 50%; }
+  .range { @apply h-6 w-full appearance-none rounded-control bg-transparent max-md:h-11 pointer-coarse:h-11; --fill: 50%; --ring: 1px; }
+  .range:hover { --ring: 3px; }
+  .range:active { --ring: 5px; }
   .range::-webkit-slider-runnable-track {
     height: 4px; border-radius: 2px;
     background: linear-gradient(to right, var(--color-base) var(--fill), var(--color-rule) var(--fill));
@@ -85,11 +65,243 @@
   .range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--color-base); }
   .range::-webkit-slider-thumb {
     @apply appearance-none rounded-full border-2 border-surface bg-base;
-    width: 20px; height: 20px; margin-top: -8px; box-shadow: 0 0 0 1px var(--color-base);
+    width: 20px; height: 20px; margin-top: -8px; box-shadow: 0 0 0 var(--ring) var(--color-base); transition: box-shadow 0.16s var(--ease-ui);
   }
-  .range::-moz-range-thumb { width: 18px; height: 18px; border: 2px solid var(--color-surface); border-radius: 50%; background: var(--color-base); }
+  .range::-moz-range-thumb {
+    width: 18px; height: 18px; border: 2px solid var(--color-surface); border-radius: 50%; background: var(--color-base);
+    box-shadow: 0 0 0 var(--ring) var(--color-base); transition: box-shadow 0.16s var(--ease-ui);
+  }
+
+  /* One marker for the three views. It slides to the open one: along on a phone, down in the sidebar. */
+  .tabs { @apply relative grid grid-cols-3 gap-1 md:grid-cols-1; }
+  .tab-marker {
+    position: absolute; inset-block: 0; left: 0; width: calc((100% - 8px) / 3); border-radius: var(--radius-control); background: var(--color-surface);
+    transform: translateX(calc(var(--tab) * (100% + 4px))); transition: transform 0.25s var(--ease-enter);
+  }
+  @media (width >= 48rem) { .tab-marker { bottom: auto; width: 100%; height: 2.25rem; transform: translateY(calc(var(--tab) * (100% + 4px))); } }
+  @media (width >= 48rem) and (pointer: coarse) { .tab-marker { height: 2.75rem; } }
+
+  .menu {
+    position: absolute; border-radius: 12px; background: var(--color-surface); box-shadow: 0 0 0 1px rgb(11 46 58 / 0.1), 0 10px 28px -6px rgb(11 46 58 / 0.28);
+    transform-origin: top right; visibility: hidden; opacity: 0; scale: 0.97; transition: opacity 0.11s ease, scale 0.11s ease, visibility 0s 0.11s;
+  }
+  .menu[data-open] { visibility: visible; opacity: 1; scale: 1; transition: opacity 0.15s ease, scale 0.15s var(--ease-enter); }
+  .sheet { margin: auto; border-radius: var(--radius-tile); background: var(--color-surface); color: inherit; box-shadow: 0 16px 48px -8px rgb(11 46 58 / 0.4); }
+  .sheet::backdrop { background: rgb(11 46 58 / 0.32); }
+  .key {
+    display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 5px; border: 1px solid var(--color-rule); border-radius: 5px;
+    background: var(--color-surface); font: 500 0.75rem / 1 var(--font-sans); color: var(--color-mute);
+  }
+
+  /* The page: a toolbar over a grid of 12 by 6. On a wide screen the six tiles fill the window, down to 780 px tall. */
+  .page { @apply mx-auto flex w-full max-w-[108rem] min-w-0 flex-1 flex-col gap-3 px-4 pt-2 pb-6 outline-none md:p-5; }
+  .bento { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .bento > :is([data-tile='forecast'], [data-tile='new'], [data-tile='card'], [data-tile='jobs']) { grid-column: 1 / -1; }
+  .bento > [data-tile='forecast']:not([role='alert']) { height: 35.5rem; }
+  .bento > .tile-empty:is([data-tile='new'], [data-tile='card']) { height: 22rem; }
+  .bento > .tile-empty[data-tile='jobs'] { height: 14rem; }
+  .bento > :is([data-tile='now'], [data-tile='avoided']) { min-height: 9.25rem; }
+  @media (width >= 48rem) {
+    .bento > [data-tile='forecast']:not([role='alert']) { height: 33.25rem; }
+    .bento:where(:has(> [data-tile='card'])) > :is([data-tile='new'], [data-tile='card']) { grid-column: auto; min-height: 24.75rem; }
+    .bento > :is([data-tile='now'], [data-tile='avoided']) { min-height: 7.75rem; }
+  }
+  @media (width >= 68.75rem) {
+    .page-fit { height: clamp(48.75rem, 100dvh, 72rem); }
+    .bento { flex: 1; min-height: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(6.5rem, 1fr)); }
+    .bento > [data-tile][data-tile] { height: auto; min-height: 0; }
+    .bento > [data-tile='forecast'] { grid-area: 1 / 1 / 5 / 9; }
+    .bento > [data-tile='new'] { grid-area: 1 / 9 / 4 / 13; }
+    .bento > [data-tile='card'] { grid-area: 4 / 9 / 7 / 13; }
+    .bento:not(:has(> [data-tile='card'])) > [data-tile='new'] { grid-area: 1 / 9 / 7 / 13; }
+    .bento > [data-tile='now'] { grid-area: 5 / 1 / 6 / 4; }
+    .bento > [data-tile='avoided'] { grid-area: 6 / 1 / 7 / 4; }
+    .bento > [data-tile='jobs'] { grid-area: 5 / 4 / 7 / 9; }
+    .bento > [data-tile='jobs'][data-expanded] { grid-area: 1 / 1 / -1 / -1; }
+    /* The Jobs tile grows over the others; they go out of its way, and out of the tab order. */
+    .bento > :not([data-tile='jobs']) { transition: opacity 0.12s ease, visibility 0s, scale 0.1s ease, background-color 0.12s ease; }
+    .bento[data-all-jobs] > :not([data-tile='jobs']) { visibility: hidden; opacity: 0; transition-delay: 0s, 0.12s; }
+  }
+  @media (68.75rem <= width < 80rem) { .bento { grid-template-rows: repeat(6, minmax(7.25rem, 1fr)); } .page-fit { height: clamp(53.25rem, 100dvh, 72rem); } [data-none] > .tile-note { display: none; } }
+  .tile-empty { background: color-mix(in oklab, var(--color-surface) 55%, var(--color-page)); }
+
+  /* A small tile is one button. Its name and note stand at the top; the figure stands on the scale or the words it belongs to. */
+  .tile-press { @apply press p-4 text-left; display: grid; grid-template: 'name' 'figure' 'foot' 'note' 1fr / minmax(0, 1fr); row-gap: 0.25rem; }
+  .tile-press > :is(.tile-note, .tile-foot) { text-wrap: balance; }
+  @media (width >= 48rem) { .tile-press { grid-template: 'name note' 'figure figure' 1fr 'foot foot' / auto 1fr; } .tile-note { text-align: right; } }
+  /* Too narrow for a line of words: they stand beside the figure. */
+  @media (68.75rem <= width < 84rem) {
+    .tile-press { grid-template: 'name note' 'figure foot' 1fr / auto 1fr; column-gap: 0.75rem; }
+    .tile-press[data-tile='now'] { grid-template: 'name name' 'figure note' 1fr 'foot foot' / auto 1fr; }
+    .tile-press > :is(.tile-note, .tile-foot) { align-self: end; text-align: right; }
+    .tile-press[data-tile='avoided'] > .tile-note { align-self: start; }
+    .tile-press > svg { display: none; }
+  }
+  .tile-press:hover:not(:disabled) { background: var(--color-ground); }
+  .tile-press:active:not(:disabled) { scale: 0.99; }
+  .tile-name { grid-area: name; font-size: var(--text-label); line-height: var(--text-label--line-height); font-weight: 500; }
+  .tile-note { @apply text-label text-mute; grid-area: note; }
+  .tile-foot { @apply text-label text-mute; grid-area: foot; }
+  .tile-figure { grid-area: figure; align-self: end; font: 600 var(--text-display) / var(--text-display--line-height) var(--font-display); letter-spacing: -0.02em; white-space: nowrap; }
+  .tile-figure > small { font: 500 var(--text-body) / 1 var(--font-sans); letter-spacing: 0; color: var(--color-mute); }
+  .scale { position: relative; grid-area: foot; height: 6px; margin-block: 6px 3px; border-radius: 3px; background: linear-gradient(90deg, var(--color-night), var(--color-base) 30%, var(--color-slot) 70%, #dff0f2); }
+  .scale > i {
+    position: absolute; top: -3px; left: var(--at); width: 12px; height: 12px; translate: -50%; border: 3px solid var(--color-ink); border-radius: 50%; background: var(--color-surface);
+    transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .hero {
+    @apply flex flex-col overflow-hidden px-5 pt-5 max-md:px-4 max-md:pt-4;
+    isolation: isolate; background: var(--color-night); color: var(--color-on-base);
+  }
+  .hero-head { display: grid; grid-template: 'answer views' 'why why' 'unit offer' 2rem / 1fr auto; gap: 0.625rem 1rem; align-items: center; margin-bottom: 0.75rem; }
+  @media (width < 48rem) { .hero-head { grid-template: 'answer answer' 'why why' 'unit views' 2rem 'offer offer' 2rem / 1fr auto; row-gap: 0.75rem; } }
+  .hero-btn {
+    @apply press relative inline-flex min-h-8 items-center rounded-control border px-2.5 text-label font-medium whitespace-nowrap text-on-base;
+    border-color: rgb(140 197 212 / 0.5);
+  }
+  .hero-btn::before { content: ''; position: absolute; inset: -7px -3px; }
+  .hero-btn:hover:not(:disabled) { border-color: var(--color-on-base); }
+  /* Switched on is a fill, not a flash: the answer and the clean hour stay the brightest things here. */
+  .hero-btn[aria-pressed='true']:not(:disabled) { border-color: transparent; background: var(--color-slot-late); }
+  .hero-btn[aria-pressed='true']:hover:not(:disabled) { border-color: var(--color-slot); }
+  .hero-btn:disabled { opacity: 0.5; }
+
+  /* Forecast strip. The same marks in two lights: at night, and as ink on the yellow sheet. */
+  .strip-box {
+    --row: 1.75rem; --lower: 4.25rem; --foot: 1rem;
+    position: relative; flex: 1; min-height: 0; margin-left: 2.5rem;
+  }
+  @media (width < 48rem), (pointer: coarse) { .strip-box { --row: 2.75rem; } }
+  /* A phone with its text doubled: one column, so that nothing is cut off. */
+  @media (width < 18rem) {
+    .bento, .bento > :is([data-tile='now'], [data-tile='avoided']) { grid-template-columns: minmax(0, 1fr); }
+    .bento > [data-tile='forecast']:not([role='alert']) { height: auto; }
+    .hero-head { grid-template: 'answer' 'why' 'views' 'offer' 'unit' / minmax(0, 1fr); justify-items: start; }
+    .hero-head > * { justify-self: start; }
+    .hero-btn { white-space: normal; }
+    .strip-box { flex: none; height: 20rem; }
+    div.strip-run > :nth-child(4n + 1), div.strip-run > :nth-child(4n + 2) { display: none; }
+    .strip .strip-by { inset: auto auto -0.5rem 0; translate: none; padding: 0; }
+  }
+  .strip {
+    --mark: var(--color-on-base); --edge: var(--color-slot); --grid: rgb(140 197 212 / 0.2); --gap: rgb(0 26 36 / 0.5); --wash: rgb(140 197 212 / 0.25);
+    --done: var(--color-slot); --rest: var(--color-slot-late); --ground: var(--color-night);
+    position: absolute; inset: 0; color: var(--color-on-base-mute); cursor: crosshair; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+  }
+  /* The readout shows where the keys are; the ring goes round the whole panel, clear of the labels. */
+  .strip:focus-visible { outline: none; }
+  .hero:has(.strip:focus-visible) { outline: 2px solid var(--color-base); outline-offset: 2px; }
+  .strip-day { display: flex; height: 100%; flex-direction: column; padding-bottom: var(--foot); }
+  .strip-lower { display: flex; flex: none; height: var(--lower); flex-direction: column; padding-top: 0.5rem; transition: opacity 0.12s ease; }
+  /* Another place was picked: its sun and wind are on their way. The carbon forecast is the same for all of Texas. */
+  .strip-box[data-stale] .strip-lower { opacity: 0.6; }
+  .strip-lit {
+    --mark: var(--color-ink); --edge: var(--color-ink); --grid: rgb(11 46 58 / 0.12); --gap: rgb(11 46 58 / 0.24); --wash: rgb(11 46 58 / 0.08);
+    --done: var(--color-ink); --rest: rgb(11 46 58 / 0.4); --ground: var(--color-clean);
+    position: absolute; inset: 0; z-index: 0; isolation: isolate; color: var(--color-ink); background: var(--color-clean);
+    transition: clip-path 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .strip path { fill: none; vector-effect: non-scaling-stroke; }
+  .strip .strip-gap { stroke: var(--gap); }
+  .strip .strip-grid { stroke: var(--grid); }
+  .strip .strip-edge { stroke: var(--edge); stroke-width: 2; }
+  .strip .strip-line { stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; }
+  .strip .strip-area { fill: var(--wash); }
+  .strip .strip-deadline { stroke: var(--mark); stroke-dasharray: 3 3; }
+  /* One slow wave of shade crosses the open slats every 8 s. It is the night's own colour, so only their light changes. */
+  .strip-breath { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .strip-breath::before {
+    content: ''; position: absolute; inset: 0 -100% 0 0; animation: breath 8s linear infinite;
+    background: linear-gradient(90deg, transparent, rgb(0 56 75 / 0.04) 6.25%, rgb(0 56 75 / 0.08) 25%, rgb(0 56 75 / 0.04) 43.75%, transparent) 0 / 50% 100%;
+  }
+  .strip-lit .strip-breath { display: none; }
+  /* The deadline's track: lit up to the thumb. The thumb is a native slider lying over it. */
+  .strip-track { position: relative; flex: none; height: var(--row); margin-top: 0.25rem; }
+  .strip-track::before {
+    content: ''; position: absolute; inset: calc(50% - 1.5px) 0 auto; height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--done) var(--thumb), var(--rest) var(--thumb));
+  }
+  .strip-by {
+    position: absolute; top: 50%; left: calc(var(--thumb) + 0.5rem); translate: 0 -50%; padding: 0 0.375rem 0 0.875rem; background: var(--ground);
+    font-size: var(--text-label); line-height: var(--text-label--line-height); font-weight: 500; white-space: nowrap; color: var(--mark);
+  }
+  .strip-by[data-flip='always'] { left: auto; right: calc(100% - var(--thumb) + 0.5rem); padding: 0 0.875rem 0 0.375rem; }
+  @media (width < 56rem) { .strip-by[data-flip] { left: auto; right: calc(100% - var(--thumb) + 0.5rem); padding: 0 0.875rem 0 0.375rem; } }
+  /* 10 px past each end of the plot, so the middle of a 20 px thumb lands exactly on the hour. */
+  .deadline {
+    --ring: 1px;
+    position: absolute; left: -10px; bottom: calc(var(--foot) + var(--lowers) * var(--lower)); width: calc(100% + 20px); height: var(--row); margin: 0;
+    appearance: none; background: none; -webkit-tap-highlight-color: transparent;
+  }
+  .deadline:hover { --ring: 3px; }
+  .deadline:active { --ring: 5px; }
+  .deadline:focus-visible { --ring: 3px; outline: none; }
+  .deadline::-webkit-slider-runnable-track { height: 20px; }
+  .deadline::-webkit-slider-thumb {
+    appearance: none; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--color-night); border-radius: 50%; background: var(--color-on-base);
+    box-shadow: 0 0 0 var(--ring) var(--color-on-base); transition: box-shadow 0.16s var(--ease-ui);
+  }
+  .deadline::-moz-range-thumb {
+    box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--color-night); border-radius: 50%; background: var(--color-on-base);
+    box-shadow: 0 0 0 var(--ring) var(--color-on-base); transition: box-shadow 0.16s var(--ease-ui);
+  }
+  /* The hour another tile is pointing at. */
+  .strip-peek {
+    position: absolute; inset-block: -3px -8px; border-radius: 3px; outline: 2px solid var(--color-on-base); outline-offset: 2px;
+    pointer-events: none; opacity: 0; transition: opacity 0.12s ease;
+  }
+  .strip-peek[data-on] { opacity: 1; }
+  .strip-light { transition: opacity 0.2s var(--ease-ui); }
+  .strip-light[data-late], .strip-lit .strip-light { opacity: 0; }
+  .strip-lit .strip-bar { fill: var(--wash); }
+  .strip-cursor, .strip-dot { position: absolute; left: var(--x); opacity: 0; pointer-events: none; }
+  .strip[data-active] :is(.strip-cursor, .strip-dot) { opacity: 1; }
+  /* The slats near the pointer let in a little more light. */
+  .strip-cursor { inset-block: 0; width: 9.4%; translate: -50%; background: linear-gradient(90deg, transparent, rgb(243 249 246 / 0.2), transparent); }
+  .strip-cursor::after { content: ''; position: absolute; inset-block: 0; left: 50%; width: 1px; background: var(--mark); }
+  .strip-lit .strip-cursor { background: none; }
+  .strip-dot { width: 8px; height: 8px; translate: -50% -50%; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--color-night); }
+  .strip-lit .strip-dot { box-shadow: 0 0 0 2px var(--color-clean); }
+  .strip-tip {
+    @apply pointer-events-none absolute z-10 rounded-control bg-surface px-3 py-2 text-label text-ink;
+    width: max-content; left: var(--x); top: 8px; box-shadow: 0 4px 16px rgb(0 26 36 / 0.4);
+  }
+  /* On a phone it sits above the chart, clear of the finger, and slides along itself to stay inside the panel. */
+  @media (width < 48rem) { .strip-tip { top: auto; bottom: calc(100% + 4px); transform: translateX(calc(-1 * var(--x))); } }
+
+  /* Answers to a change in the data. */
+  .swap-in { animation: swap-in 0.25s var(--ease-ui); }
+  .roll { display: block; animation: roll 0.6s cubic-bezier(0.19, 1, 0.22, 1) both; }
+  .fade-in { animation: fade-in 0.2s var(--ease-ui); }
 }
 
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes breath { from { transform: translateX(-50%); } }
+@keyframes swap-in { from { opacity: 0; transform: translateY(0.6em); } }
+@keyframes roll { to { transform: translateY(var(--to)); } }
+
+/* Schedule, Impact and Method swap in 0.25 s: the old view goes, the new one comes, the nav stays live so its marker can
+   slide. A panel that stands in the same corner of both views stays too and takes its new size, so only what is written on it
+   changes and the dark one never blinks. Outside the layers and tied to data-view-change, so the blind between / and /app/
+   keeps its own rules. */
+[data-view-change] .app-nav { view-transition-name: app-nav; }
+[data-view-change~='panel'] :is([data-tile='forecast'], [data-tile='backtest']) { view-transition-name: panel; }
+[data-view-change~='side'] :is([data-tile='new'], [data-tile='campus'], .method-aside) { view-transition-name: side; }
+html[data-view-change]::view-transition { pointer-events: none; background: var(--color-page); }
+html[data-view-change]::view-transition-group(*) { animation-duration: 0.25s; animation-timing-function: var(--ease-move); }
+html[data-view-change]::view-transition-group(app-nav), html[data-view-change]::view-transition-group(site-mark) { animation: none; }
+html[data-view-change]::view-transition-old(*) { display: none; }
+html[data-view-change]::view-transition-new(*) { z-index: auto; clip-path: none; mix-blend-mode: normal; animation: none; }
+html[data-view-change]::view-transition-old(root) { display: block; z-index: auto; clip-path: none; mix-blend-mode: normal; animation: view-out 0.1s ease-out both; }
+html[data-view-change]::view-transition-new(root) { animation: fade-in 0.15s 0.1s ease-out both; }
+html[data-view-change]::view-transition-group(panel), html[data-view-change]::view-transition-group(side) { overflow: clip; border-radius: var(--radius-tile); background: var(--color-surface); }
+html[data-view-change]::view-transition-group(panel) { background: var(--color-night); }
+html[data-view-change]::view-transition-old(panel), html[data-view-change]::view-transition-old(side) { display: block; width: auto; height: auto; mix-blend-mode: normal; animation: view-out 0.1s ease-out both; }
+html[data-view-change]::view-transition-new(panel), html[data-view-change]::view-transition-new(side) { width: auto; height: auto; animation: fade-in 0.15s 0.1s ease-out both; }
+@keyframes view-out { to { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }
+[data-motion='paused'] .strip-breath::before { animation: none; }

@@ -1,0 +1,38 @@
+<section class="try" id="try" data-section="try" data-tone="dark" aria-labelledby="try-title">
+  <div class="try__head">
+    <h2 id="try-title">Press run. <br />See when it starts.</h2>
+    <p class="try__lead">Drag the clock to when you'd start a job, and choose how long it can wait.</p>
+  </div>
+  <div class="try__tool" data-element="time-scrubber">
+    <div class="try__press">
+      <p class="try__label" id="try-press">You press run at</p>
+      <p class="hf-ts-read num" data-press>9:00 PM</p>
+    </div>
+    <div class="hf-ts-ruler" role="slider" tabindex="0" aria-labelledby="try-press" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="1260" aria-valuetext="9:00 PM"></div>
+    <fieldset class="try__wait">
+      <legend class="try__label">Finish within</legend>
+      <div class="try__options num">
+        <label><input type="radio" name="try-wait" value="4" /><span>4 hours</span></label>
+        <label><input type="radio" name="try-wait" value="8" /><span>8 hours</span></label>
+        <label><input type="radio" name="try-wait" value="12" /><span>12 hours</span></label>
+        <label><input type="radio" name="try-wait" value="24" checked /><span>24 hours</span></label>
+      </div>
+    </fieldset>
+    <div class="try__answer">
+      <p class="sr" data-said></p>
+      <p class="try__label" aria-hidden="true" data-start-label></p>
+      <p class="hf-ts-read num" aria-hidden="true"><span data-start></span><span class="try__away">right away</span></p>
+      <p class="try__less num" data-less><b data-percent></b> less CO<sub>2</sub>e than starting right away</p>
+      <p class="try__less" data-best>This is already the cleanest hour before your deadline.</p>
+    </div>
+    <div class="try__strip num" role="slider" tabindex="0" aria-label="Forecast, one bar for each 15 minutes" aria-valuemin="0" aria-valuemax="95" aria-valuenow="0">
+      <p class="try__unit"><span data-top></span> g CO<sub>2</sub>e per kWh</p>
+      <div class="try__plot"><div class="try__bars"></div></div>
+      <span class="try__due"></span>
+      <div class="try__axis" aria-hidden="true"></div>
+      <p class="try__read" aria-hidden="true"><b></b><span></span></p>
+    </div>
+    <p class="sr" aria-live="polite" data-speak></p>
+  </div>
+  <p class="try__source">Uses the Texas forecast recorded on Dec&nbsp;10, 2026, repeated by time of day.</p>
+</section>
