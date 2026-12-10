@@ -140,14 +140,14 @@ def receipt_panel(job: dict) -> Panel:
 # --------------------------------------------------------------------------------------------
 @app.command("train-model")
 def train_model() -> None:
-    """Train the weather-to-carbon model with a chronological 80/20 split and save it."""
-    with console.status("Training HistGradientBoostingRegressor on 180 days of hourly ERCOT data..."):
+    """Train the synthetic fallback model (used only when live weather is unavailable) and save it."""
+    with console.status("Training the fallback model on 180 days of synthetic ERCOT-like data..."):
         metrics = ml_forecaster.train_and_save()
     table = Table(title="Carbon Forecaster: chronological holdout (SYNTHETIC ERCOT-like data)", box=box.SIMPLE_HEAVY)
     table.add_column("Metric")
     table.add_column("Value", justify="right")
     table.add_row("MAE (synthetic)", f"{metrics['mae']:.2f} {CO2}/kWh")
-    table.add_row("R²", f"{metrics['r2']:.4f}")
+    table.add_row("R² (synthetic)", f"{metrics['r2']:.4f}")
     table.add_row("Naive (same hour yesterday) MAE", f"{metrics['naive_same_hour_yesterday_mae']:.2f}")
     table.add_row("Train rows", str(metrics["train_rows"]))
     table.add_row("Test rows", str(metrics["test_rows"]))
