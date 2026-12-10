@@ -1,3 +1,5 @@
+> **Note:** this is the original backend plan written before the hackathon build, kept for reference. Parts of it no longer match what was built. The Meteomatics login expired, so live weather comes from Open-Meteo. The carbon model is trained on real EIA-930 ERCOT data (`wattwindow/carbon/`) instead of synthetic data. The 0.12 Wh minimum was dropped, the real-data model has no cooling penalty (it remains only in the synthetic fallback), and CORS is limited to the local dashboard. See `README.md` for the project as built.
+
 # WattWindow — Complete Backend, Local ML, CLI & FastAPI Engineering Specification
 
 ## 1. Hackathon Context & Strategic Mandate

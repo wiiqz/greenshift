@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wattwindow"
 version = "1.0.0"
-description = "Carbon-aware scheduler for delay-tolerant compute: run jobs in the cleanest grid window and issue a measured Impact Receipt."
-readme = "BACKEND_SPEC.md"
+description = "Carbon-aware scheduler for delay-tolerant compute: run jobs in the cleanest ERCOT grid window and issue an Impact Receipt."
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "typer>=0.12.0",
