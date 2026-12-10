@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import logging
 import os
+import tempfile
 import threading
+import time
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -23,6 +25,14 @@ from .regions import ERCOT, Region
 log = logging.getLogger(__name__)
 
 OVERLAP = pd.Timedelta(days=3)  # re-read the last days: EIA revises recent hours
+_LOCK = threading.Lock()  # one refresh at a time in this process
+
+
+def _frozen() -> pd.Timestamp:
+    """Hours up to here belong to the published test window and are never rewritten."""
+    from .evaluate import TEST_END
+
+    return TEST_END
 
 
 def _ecmwf_path(region: Region):
@@ -37,10 +47,23 @@ def _read(path) -> pd.DataFrame:
 
 def _write(df: pd.DataFrame, path) -> None:
     df.index.name = "hour_end_utc"
-    part = path.with_name(path.name + ".part")
-    # "\n" on every OS, so a refresh on Windows does not rewrite every line of the file.
-    df.round(2).to_csv(part, compression={"method": "gzip", "mtime": 0}, lineterminator="\n")
-    part.replace(path)  # a reader never sees a half-written file
+    # A unique temp file per writer, so two refreshes (CLI + server) never share one.
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".part")
+    os.close(fd)
+    part = type(path)(tmp)
+    try:
+        # "\n" on every OS, so a refresh on Windows does not rewrite every line of the file.
+        df.round(2).to_csv(part, compression={"method": "gzip", "mtime": 0}, lineterminator="\n")
+        for attempt in range(10):  # Windows refuses the swap while a reader has the file open
+            try:
+                part.replace(path)  # a reader never sees a half-written file
+                return
+            except PermissionError:
+                if attempt == 9:
+                    raise
+                time.sleep(0.5)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def _update(old: pd.DataFrame, new: pd.DataFrame, path) -> None:
@@ -51,7 +74,9 @@ def _update(old: pd.DataFrame, new: pd.DataFrame, path) -> None:
 
 
 def _merge(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
-    """`old` with `new` appended; where both have an hour, the newer reading wins."""
+    """`old` with `new` appended; where both have an hour, the newer reading wins, except inside
+    the published test window, which stays exactly as evaluated."""
+    new = new[new.index > _frozen()]
     return pd.concat([old[~old.index.isin(new.index)], new]).sort_index()
 
 
@@ -74,15 +99,20 @@ def new_hours(region: Region, since: pd.Timestamp) -> tuple[pd.DataFrame, pd.Dat
 
 def refresh(region: Region = ERCOT, retrain: bool = True) -> dict:
     """Append the newest hours to the training files and (by default) retrain the live model."""
+    with _LOCK:
+        return _refresh(region, retrain)
+
+
+def _refresh(region: Region, retrain: bool) -> dict:
     base_path, ec_path = dataset.dataset_path(region), _ecmwf_path(region)
     old = _read(base_path)
     before = old.index.max()
     base, ec = new_hours(region, before)
     added = int((base.index > before).sum()) if len(base) else 0
     if len(base):
-        _update(old, base, base_path)
         if ec_path.exists() and len(ec):
             _update(_read(ec_path), ec, ec_path)
+        _update(old, base, base_path)
     result = {
         "region": region.name,
         "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

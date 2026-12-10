@@ -16,13 +16,15 @@ def _frame(start, n, value, col="gco2_kwh"):
 @pytest.fixture
 def files(monkeypatch, tmp_path):
     monkeypatch.setattr(dataset, "OUT", tmp_path)
+    monkeypatch.setattr(refresh, "_frozen", lambda: pd.Timestamp("2026-11-01", tz="UTC"))
     old = _frame("2026-12-01", 48, 300)
     refresh._write(old.copy(), dataset.dataset_path(ERCOT))
     refresh._write(_frame("2026-12-01", 48, 5, "wind_ec_pecos"), refresh._ecmwf_path(ERCOT))
     return tmp_path
 
 
-def test_merge_appends_and_newer_readings_win():
+def test_merge_appends_and_newer_readings_win(monkeypatch):
+    monkeypatch.setattr(refresh, "_frozen", lambda: pd.Timestamp("2026-11-01", tz="UTC"))
     old, new = _frame("2026-12-01", 4, 1), _frame("2026-12-01 02:00", 4, 2)
     merged = refresh._merge(old, new)
     assert len(merged) == 6 and merged.index.is_monotonic_increasing
@@ -107,3 +109,19 @@ def test_rechecked_hours_with_no_revision_leave_the_file_byte_identical(files, m
     result = refresh.refresh(ERCOT, retrain=False)
     assert result["new_hours"] == 0 and result["rechecked_hours"] == 24
     assert path.read_bytes() == before
+
+
+def test_the_published_test_window_is_never_rewritten():
+    # real freeze point: TEST_END. A revised reading for an hour inside it is ignored.
+    old = _frame("2026-12-09 04:00", 3, 300)             # 04:00, 05:00, 06:00 (= TEST_END)
+    new = _frame("2026-12-09 05:00", 3, 999)             # revises 05:00 + 06:00, adds 07:00
+    merged = refresh._merge(old, new)
+    assert merged["gco2_kwh"].tolist() == [300, 300, 300, 999]
+
+
+def test_write_leaves_no_temp_files(tmp_path):
+    path = tmp_path / "x.csv.gz"
+    refresh._write(_frame("2026-12-01", 3, 1), path)
+    refresh._write(_frame("2026-12-01", 4, 2), path)
+    assert [f.name for f in tmp_path.iterdir()] == ["x.csv.gz"]
+    assert len(refresh._read(path)) == 4
