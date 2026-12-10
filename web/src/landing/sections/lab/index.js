@@ -16,7 +16,7 @@ const count = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'machine' : 'mach
 const WAVE = 1200, REST = 3600                                // ms: the last machine's start and stop are in wake-slider.css
 
 export function mount(root) {
-  const row = root.querySelector('[data-element="wake-slider"]')
+  const row = root.querySelector('.hf-wk')
   const out = Object.fromEntries([...root.querySelectorAll('[data-v]')].map((el) => [el.dataset.v, el]))
   wakeSlider(row, {
     min: 1, max: 2000, value: 500, label: 'Machines in the lab',

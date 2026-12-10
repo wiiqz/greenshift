@@ -1,4 +1,4 @@
-/* Time scrubber · Handfeel (studio-web templates/handfeel)
+/* Time scrubber
    Ported from Bencho's "Time scrubber" by Lorenzo Cabra (github.com/cabralorenzo/bencho, MIT, © 2026 Lorenzo Cabra;
    licence text in ./LICENSE-bencho.txt), rewritten and changed. */
 .hf-ts-read { display: flex; font: 650 var(--try-big) / 1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.04em; white-space: nowrap; }

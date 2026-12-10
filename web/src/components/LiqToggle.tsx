@@ -1,5 +1,5 @@
 /**
- * Liquid toggle (studio-web handfeel `liq-toggle`), a port of Bencho's "Liquid toggle" by Lorenzo Cabra
+ * Liquid toggle, a port of Bencho's "Liquid toggle" by Lorenzo Cabra
  * (github.com/cabralorenzo/bencho, MIT, (c) 2026 Lorenzo Cabra). Changed: typed, no sound, markup drawn by React.
  *
  * The droplet lengthens along its travel by its speed (area kept: scaleY = 1 / scaleX), and its shape has its own
@@ -154,7 +154,7 @@ export function LiqToggle({ on, onChange, label, children }: {
   useEffect(() => control.current?.set(on), [on])
 
   return (
-    <div data-element="liq-toggle" className="lq">
+    <div className="lq">
       <label htmlFor={id} className="lq-text">
         <span id={`${id}-name`} className="font-medium">{label}</span>
         <span id={`${id}-sub`} className="num text-label text-mute">{children}</span>

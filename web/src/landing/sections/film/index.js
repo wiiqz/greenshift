@@ -51,7 +51,7 @@ class Film extends FrameScrubber {
 export function mount(root) {
   const canvas = root.querySelector('.shot__film'), light = root.querySelector('.hero__light'), text = root.querySelector('.shot__words')
 
-  // I7-B9 (studio-web replicas/I7-B9): words take their ink one after another under the scroll. Colour only.
+  // Words take their ink one after another under the scroll. Colour only.
   const words = []
   text.replaceChildren(...text.textContent.split(/([ \n]+)/).map((part) => {
     if (!part.trim()) return part

@@ -1,4 +1,4 @@
-/* Time scrubber · Handfeel (studio-web templates/handfeel)
+/* Time scrubber
    Ported from Bencho's "Time scrubber" by Lorenzo Cabra (github.com/cabralorenzo/bencho, MIT, © 2026 Lorenzo Cabra;
    licence text in ./LICENSE-bencho.txt), rewritten and changed.
 

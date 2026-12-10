@@ -24,7 +24,7 @@
 // page's motion control (tells-scan 23.1, WCAG 2.2.2). The field moves through a fixed ramp; the palette never cycles on its own,
 // except metal and trail, whose cycling IS the material (keep it slow).
 // One context: by default every GradientMap on the page shares one WebGL2 context and copies its frame into its own 2D canvas
-// (SKILL rule 10; phones cap and drop contexts). `shared: false` gives a field its own context.
+// (phones cap and drop contexts). `shared: false` gives a field its own context.
 // No WebGL2: the canvas is hidden and its parent gets the CSS gradient of the same stops (rampCSS).
 import { buildRamp, rampCSS, hexToRgb } from './ramp.js';
 
@@ -202,7 +202,7 @@ void main(){
 const VERT = '#version 300 es\nin vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }';
 const DEFAULT_BLOBS = [[0.4, 0.35, 0.3, 0.9], [0.65, 0.65, 0.22, 0.6]];
 
-// One WebGL2 context for every field on the page (SKILL rule 10; phones cap and drop contexts). Each field renders into
+// One WebGL2 context for every field on the page (phones cap and drop contexts). Each field renders into
 // the shared canvas at its own size and copies the pixels into its own 2D canvas in the same frame. `shared: false` gives
 // a field its own context instead (one big field alone on a page, or a page that reads the canvas as WebGL).
 const SHARED = { canvas: null, gl: null, users: new Set() };

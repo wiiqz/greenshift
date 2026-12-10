@@ -1,5 +1,5 @@
 // ui-morph.js — one shape morphs, never cuts, through UI states; its content swaps under a short blur; one seek(t) drives
-// everything (studio-web 2.20.0, scroll mode only). Springs are closed-form step responses summed per change, so every
+// everything (scroll mode only). Springs are closed-form step responses summed per change, so every
 // frame is a pure function of t.
 // Changed here: each state follows its own step of text instead of an even share of the scroll, and the four quarters of the
 // clean hour are one set of elements that travels between states.

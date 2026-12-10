@@ -25,7 +25,7 @@
   .nj-busy { position: absolute; right: 16px; opacity: 0; }
   [data-busy] > .nj-busy { opacity: 1; transition: opacity 0.12s ease 0.6s; animation: nj-turn 0.9s linear infinite; }
 
-  /* Ghost text (studio-web handfeel). The field and its mirror share one grid cell; the mirror sets the height, the box scrolls. */
+  /* Ghost text. The field and its mirror share one grid cell; the mirror sets the height, the box scrolls. */
   .gt {
     display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 72px; min-height: 72px; margin-top: 10px; overflow: hidden auto;
     border: 1px solid var(--color-control); border-radius: 8px; transition: border-color 0.12s ease;
@@ -54,7 +54,7 @@
   .gt-tab::before { content: 'Tab'; }
   .gt-word[data-in], .gt-tab[data-in] { animation: jobs-in 0.26s var(--ease-enter) both; }
 
-  /* Liquid toggle (studio-web handfeel, after Bencho by Lorenzo Cabra, MIT). The track carries the state. */
+  /* Liquid toggle (after Bencho by Lorenzo Cabra, MIT). The track carries the state. */
   .lq { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
   .lq-text { display: grid; min-width: 0; cursor: pointer; user-select: none; }
   .lq-sw {

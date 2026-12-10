@@ -1,5 +1,5 @@
 /**
- * Ghost text (studio-web handfeel `ghost-text`). Changed: typed, no sound, markup drawn by React, and the suggestions are
+ * Ghost text. Changed: typed, no sound, markup drawn by React, and the suggestions are
  * the app's own presets and the commands already run.
  *
  * A real <textarea> with the rest of the command waiting in grey after the caret. The grey words live in a mirror laid
@@ -185,7 +185,7 @@ export function GhostText({ id, box, away, value, onChange, from, invalid, descr
 
   return (
     <>
-      <div ref={box as RefObject<HTMLDivElement>} data-element="ghost-text" data-away={away || undefined} data-invalid={invalid || undefined} className="gt">
+      <div ref={box as RefObject<HTMLDivElement>} data-away={away || undefined} data-invalid={invalid || undefined} className="gt">
         <textarea ref={field} id={id} rows={1} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)}
           className="gt-field" aria-invalid={invalid} aria-describedby={`${describedBy} ${hintId}`} />
         <div ref={mirror} aria-hidden className="gt-mirror" />

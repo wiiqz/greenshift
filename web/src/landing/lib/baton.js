@@ -1,5 +1,5 @@
-// One queue for everything that plays by itself, so two pieces never move at once. The baton is from studio-web's
-// templates/story-loops, page-wide; ours plays each piece through once instead of looping.
+// One queue for everything that plays by itself, so two pieces never move at once. Each piece plays
+// through once instead of looping.
 //
 //   const turn = baton.join(root, { wait: 2400, play: async (signal) => {
 //     await tween(900, (t) => draw(travel(t)), signal)     // t runs 0 → 1; freezes in a hidden tab

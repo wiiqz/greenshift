@@ -1,4 +1,4 @@
-// Questions as a list and a pane (E61, studio-web templates/reading/qa.js, MIT). Each answer has its own address.
+// Questions as a list and a pane. Each answer has its own address.
 // From 760 px: the APG tabs pattern (vertical, automatic activation). Below: accordion buttons, several open at once.
 // With JS off the markup is the page: a list of links, then every answer.
 // Ours: the open question and its answer are one blue shape; .qa-mark is the part of it behind the question.

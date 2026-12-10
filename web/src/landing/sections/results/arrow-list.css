@@ -1,4 +1,4 @@
-/* From studio-web templates/arrow-list: the words, the arrow, the letters. Ours adds a figure to each word.
+/* The words, the arrow, the letters. Ours adds a figure to each word.
    --al-size, the size of the words, is set on the section, because the column is as wide as they need. */
 .al-rows { position: relative; }
 .al-rows ul { list-style: none; }

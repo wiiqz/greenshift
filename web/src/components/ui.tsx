@@ -57,7 +57,7 @@ function places(text: string) {
 
 /**
  * A figure that rolls to its new value once, like a meter, when the text itself changes. The rest of the time it is plain
- * text. `play` rolls it up from zero when it turns true. (Column model from studio-web's rolling-counter, display only.)
+ * text. `play` rolls it up from zero when it turns true.
  */
 export function Roll({ value, play = false }: { value: string; play?: boolean }) {
   const last = useRef({ value, play })

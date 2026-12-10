@@ -17,7 +17,7 @@
 // motion.subscribe(fn)     → fn(paused) now and on every change; returns an unsubscribe. Loops: stop the clock, draw the still.
 // document 'motionchange'  → CustomEvent, detail { paused, cause: 'visitor' | 'system' | 'start' }
 // [data-motion-keep]       → never paused (a loader that must show work is happening, a film the visitor started)
-// No dependencies. MIT, studio-web.
+// No dependencies.
 
 const KEY = 'motion';
 

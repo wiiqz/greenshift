@@ -82,7 +82,7 @@ export function ForecastChart({ slots, plan, best, deadlineHours, onDeadline, pl
 }) {
   const worthWaiting = best.percent - plan.percent >= 3
   return (
-    <section data-tile="forecast" data-element="forecast-strip" aria-label="24-hour carbon forecast" className="tile hero on-base">
+    <section data-tile="forecast" aria-label="24-hour carbon forecast" className="tile hero on-base">
       <svg aria-hidden className="absolute size-0">
         <defs>
           {GRADIENTS.map(({ top, foot }, level) => (
@@ -176,7 +176,7 @@ function Deadline({ slots, hours, onChange, onGrab }: { slots: ForecastSlot[]; h
     addEventListener('pointercancel', drop)
   }
   return (
-    <input ref={input} type="range" data-element="deadline-slider" className="deadline" aria-label="Finish by" aria-valuetext={`${deadlineAt(slots, hours)}, ${inHours(hours)}`}
+    <input ref={input} type="range" className="deadline" aria-label="Finish by" aria-valuetext={`${deadlineAt(slots, hours)}, ${inHours(hours)}`}
       min={0} max={24} step={1} defaultValue={hours} onPointerDown={grab}
       onKeyDown={() => { cancelAnimationFrame(frame.current); input.current!.step = '1'; stand(hours) }}
       onChange={(e) => { stand(Math.max(1, e.target.valueAsNumber)); onChange(Math.round(at.current)) }} />
