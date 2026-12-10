@@ -1,4 +1,56 @@
-# WattWindow dashboard: design spec
+# WattWindow: design spec
+Two pages: the landing page at `/` (Persuade) and the dashboard at `/app/` (Operate).
+
+# Landing page
+
+**Reading this as:** a launch page for students and researchers whose compute can wait, with a bright, physical language, leaning on one picture: a window.
+**The one idea:** the name is the interface. The window in the word lets the light fall on the cleanest hour.
+Intensity: Required plan, above its range (an Operate product's marketing page; William asked for at least 10 elements).
+
+## Hero spec
+- **Message:** WattWindow holds your work until the Texas grid is at its cleanest, then starts it before your deadline.
+- **Type-led.** "Wait for the window" at 12.4vw. The second o opens to 1.85 em and fills yellow, and a yellow shaft falls from it onto 12:15 PM.
+- **Stage:** 48 slats across one day. Each shows the recorded forecast for its half hour: the cleaner the hour, the higher and whiter the light.
+- **Onset:** the light rises in 1.2 s while the o opens. `train.py` slides from midnight to the clean hour. Nothing blocks the button or the scroll.
+- **Still:** reduced motion shows the last frame.
+
+## Element plan (landing, `/`)
+| Page | Element | Kind | Loud | Why |
+|---|---|---|---|---|
+| / | `gm-light` ★ | material | loud | The day's forecast as light through slats |
+| / | `I7-C2` | type | with the hero | The o of "window" is the window |
+| / | `I4-C10` | hover | medium | The button turns to say what happens next |
+| / | `MO-06` | nav | medium | The bar takes the tone of the hour it is over: night or day |
+| / | `I7-B9` | type | quiet | The footprint of a job fills in as you read, like a day passing |
+| / | `I3-23` | index | loud | A year of hours, one cell each; the noon sun draws a yellow line through it |
+| / | `time-scrubber` | detail | medium | The visitor turns the clock and presses run once |
+| / | `ui-morph` | section | loud | One job is one shape: button, wait, run, receipt |
+| / | `I4-S2` | section | quiet | The meter readings build up in the order you read them |
+| / | `wake-slider` | detail | medium | A lab's machines as a row of meter bars |
+| / | `E61` | section | quiet | Straight answers, limits included |
+| / | `I6-A2` | section | medium | The horizon levels out: night ends, the window opens |
+| / | `pt-vt` | transition | medium | A blind lifts from the landing page to the dashboard |
+| / | `I3-08` | detail | quiet | One switch stops everything that moves by itself |
+
+Moments: the hero's light, and the year's yellow line.
+
+## Wireframe (one loud thing per view)
+```
+hero      LOUD    night blue   WAIT FOR THE WIND[====]W, light, train.py
+statement quiet   ground       inks in under the scroll
+year      LOUD    ground       365 x 24 cells, yellow = cleanest hour of each day
+try       medium  base blue    the clock you drag, the forecast strip, the answer
+job       LOUD    ground       one shape through four states
+results   quiet   ground       four deadlines, cut against best possible
+lab       medium  sunken       wake slider, tonnes a year
+questions quiet   ground       list and pane
+close     medium  night → day  horizon levels, last button, footer
+```
+
+## Not built, and why
+Pricing, sign-up, changelog, testimonials, logos and an offer with a named person: there are none to show.
+
+# Dashboard
 
 **Reading this as:** an Operate dashboard for students and researchers with compute jobs that can wait, with a precise language, on its own tokens.
 **The one question:** when should my job run, and how much CO2e does waiting avoid?
@@ -18,7 +70,7 @@ Control room, dispatch board, strip chart, Gulf sky, noon sun, wind farm, transm
 | Scale | 14 px x 1.2: 12, 14, 16.8, 20.2, 24.2, 29 | `product-ui.md` section 3 |
 | Motion | 160-200 ms, state changes only | No load choreography |
 
-## Element plan
+## Dashboard elements
 | Element | Where | Why |
 |---|---|---|
 | `forecast-strip` (kind: data) | Schedule | The meter's quarter hours, with the noon sun picked out |
@@ -43,6 +95,8 @@ Moments: dragging the deadline and watching the yellow hour jump.
 |---|---|---|
 | Model error, R², hours, backtest | from `meta.validation` | `data/carbon/metrics.json`, reproducible |
 | Noon 55% wind and solar, 8 PM 64% gas and coal | past 8,760 hours to Dec 9, 2026 | `data/carbon/ercot.csv.gz`, hourly shares averaged |
+| Cleanest hour started between 8 AM and 4 PM on 95% of days | Dec 9, 2025 to Dec 8, 2026, 365 days | `web/src/landing/data/year.json`, measured generation from EIA-930 |
+| Hero: cleanest hour 12:15 PM, 32% below midnight | forecast recorded Dec 10, 2026 | `web/src/api/recorded-forecast.json` |
 | Car emissions | 400 g CO2 per mile | EPA, Greenhouse Gas Emissions from a Typical Passenger Vehicle |
 | Emission factors | per fuel | IPCC AR5 WG3 Annex III, Table A.III.2 |
 | Power per machine | 77 W, adjustable | Assumption, stated in the UI: 12 W idle + 65 W processor, the same figure `telemetry` and `wattwindow report` use. Replaces the spec's 250 W, which has no source |
