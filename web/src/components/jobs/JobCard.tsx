@@ -147,10 +147,20 @@ function Head({ title, tag, note }: { title: ReactNode; tag?: ReactNode; note: R
   )
 }
 
-function Totals({ items }: { items: [label: ReactNode, value: ReactNode][] }) {
+/** What the receipt will compare, in the receipt's order: the grid when the job was added against the hour it was given. */
+function Grid({ now, then, added, start, cut, demo }: { now: number; then: number; added: number; start: string | Date; cut: number; demo: boolean }) {
+  const most = Math.max(now, then, 1)
+  const row = (label: string, g: number, clean?: boolean) => (
+    <div>
+      <dt>{label}</dt><dd>{whole(g)} <small>g/kWh</small></dd>
+      <i aria-hidden data-clean={clean || undefined} style={{ width: `${(g / most) * 100}%` }} />
+    </div>
+  )
   return (
-    <dl data-part="detail" className="jc-totals num">
-      {items.map(([label, value], i) => <div key={i}><dt className="jc-soft text-label">{label}</dt><dd>{value}</dd></div>)}
+    <dl data-part="detail" className="jc-grid num">
+      {row(`Grid at ${time(new Date(added))}`, now)}
+      {row(`Grid at ${time(start)}`, then, true)}
+      <div className="jc-cut"><dt>{demo ? 'Projected cut' : 'Expected cut'}</dt><dd>{whole(cut)}%</dd></div>
     </dl>
   )
 }
@@ -181,10 +191,7 @@ function Live({ flow, shown, job, promise }: { flow: JobFlow; shown: Shown; job:
               </>}
         </Swap>
       </div>
-      <Totals items={[
-        [shown.fastForward ? 'Projected cut' : 'Expected cut', `${whole(cut)}%`],
-        [`Grid at ${time(start)}`, <>{whole(then)} <small>g/kWh</small></>],
-      ]} />
+      <Grid now={now} then={then} added={added} start={start} cut={cut} demo={shown.fastForward} />
     </div>
   )
 }

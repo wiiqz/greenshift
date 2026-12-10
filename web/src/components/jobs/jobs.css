@@ -82,14 +82,21 @@
   .jc-paper .jc-soft { color: var(--color-mute); }
   .jc-tag { padding: 0 7px; border-radius: 5px; background: var(--color-base-hover); font: 500 0.75rem / 1.25rem var(--font-sans); }
   .jc-paper .jc-tag { background: var(--color-sunken); }
-  .job-command { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-label) / 1.25rem var(--font-mono); }
+  .job-command { flex: none; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-label) / 1.25rem var(--font-mono); }
   .jc .job-command { padding-right: 26px; } /* room for the ellipsis while the card is a strip, which is narrower */
   .jc-headline { font: 600 var(--text-headline) / var(--text-headline--line-height) var(--font-display); letter-spacing: -0.02em; }
   .jc-body { margin-top: 18px; }
-  .jc-totals { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0 12px; margin-top: auto; padding-top: 12px; border-top: 1.5px dashed var(--color-slot-late); }
-  .jc-totals dd { font: 600 var(--text-headline) / var(--text-headline--line-height) var(--font-display); letter-spacing: -0.02em; white-space: nowrap; }
+  .jc-grid { display: grid; gap: 8px; margin-top: auto; padding-top: 12px; }
+  .jc-grid > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+  .jc-grid dt { color: var(--color-on-base-mute); }
+  .jc-grid dd { font-weight: 600; white-space: nowrap; }
+  .jc-grid i { flex: none; height: 10px; margin-top: 3px; border-radius: 0 2px 2px 0; background: var(--color-slot); }
+  .jc-grid i[data-clean] { background: var(--color-clean); }
+  .jc-grid .jc-cut { align-items: center; margin-top: 4px; padding-top: 10px; border-top: 1.5px dashed var(--color-slot-late); }
+  .jc-cut dt { font-weight: 600; color: inherit; }
+  .jc-grid .jc-cut dd { font: 600 var(--text-display) / 2.375rem var(--font-display); letter-spacing: -0.03em; }
   /* From when the job was added to its deadline, in slats of an hour. The clean hour is the yellow part, the line is now. */
-  .jc-track { position: relative; height: 32px; margin: 26px 0 10px; }
+  .jc-track { position: relative; height: 24px; margin: 18px 0 7px; }
   .jc-track > i, .jc-track::before, .jc-track::after { content: ''; position: absolute; opacity: 0; transition: opacity 0.16s ease; }
   .jc-track[data-known] > i, .jc-track[data-known]::before, .jc-track[data-known]::after { opacity: 1; }
   .jc-until { opacity: 0; transition: opacity 0.16s ease; }
@@ -128,7 +135,7 @@
   .jc-edges::before { inset: auto 8px -6px; background: var(--color-rule); }
   .jc-edges[data-two]::after { inset: auto 16px -12px; z-index: -2; background: color-mix(in oklab, var(--color-control) 25%, var(--color-rule)); }
 
-  .jc-totals small { font: 500 var(--text-body) / 1 var(--font-sans); letter-spacing: 0; opacity: 0.8; }
+  .jc-grid small { font: inherit; font-weight: 400; color: var(--color-on-base-mute); }
 
   /* The Jobs tile: four rows, or the whole grid. */
   .jt { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
@@ -215,13 +222,22 @@
     .jc .receipt-blank { padding-bottom: 64px; }
     .jc-actions { margin-top: 8px; }
     .jc-body { margin-top: 10px; }
-    .jc-track { height: 20px; margin: 18px 0 8px; }
-    .jc-totals { padding-top: 8px; }
+    .jc-track { height: 14px; margin: 12px 0 5px; }
+    .jc-light { margin-top: 14px; }
+    .jc-grid { gap: 4px; padding-top: 8px; }
+    .jc-grid i { height: 6px; margin-top: 1px; }
+    .jc-grid .jc-cut { margin-top: 2px; padding-top: 5px; }
+    .jc-grid .jc-cut dd { font-size: var(--text-headline); line-height: var(--text-headline--line-height); }
   }
-  @media (width >= 68.75rem) and (height >= 1000px) { .jc .receipt { --air: 8px; --bar: 18px; } }
+  @media (width >= 68.75rem) and (height >= 1000px) {
+    .jc .receipt { --air: 8px; --bar: 18px; }
+    .jc-track { height: 36px; margin: 26px 0 10px; }
+    .jc-grid { gap: 16px; }
+    .jc-grid i { height: 18px; }
+  }
   @media (width < 48rem) {
     .nj, .jc-face { padding: 16px; }
-    .jc { min-height: 364px; } /* a receipt's height, so nothing below moves when one arrives */
+    .jc { min-height: 368px; } /* a receipt's height, so nothing below moves when one arrives */
     .nj > .nj-go { min-height: 48px; }
     .gt { flex: none; max-height: 14rem; }
     .gt-field, .gt-mirror { font-size: 1rem; }

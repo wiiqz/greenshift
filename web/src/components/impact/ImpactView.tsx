@@ -48,7 +48,7 @@ export function ImpactView({ jobs, fresh, validation, onSchedule, dealFrom }: {
 
 /** One deadline, picked in the backtest, and the two tiles that answer to it. */
 function Evidence({ v }: { v: Validation }) {
-  const [deadline, setDeadline] = useState<Deadline>('24h')
+  const [deadline, setDeadline] = useState<Deadline>('8h') // the case the landing page and `wattwindow report` use
   const b = useSettled(v.backtest[deadline])
   return (
     <>
