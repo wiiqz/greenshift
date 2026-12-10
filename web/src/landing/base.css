@@ -1,0 +1,64 @@
+@layer theme, base, components;
+@import 'tailwindcss/preflight' layer(base);
+@import '../tokens.css';
+@import '@fontsource-variable/red-hat-display/wght.css';
+
+:root {
+  --font-display: 'Red Hat Display Variable', 'Red Hat Text Variable', system-ui, sans-serif;
+  /* Night end of the base hue: the hero's dark hours and the closing section. */
+  --night: #00384b;
+  --sky: #8cc5d4;
+
+  --h-hero: clamp(3.9rem, 12.4vw, 13rem);
+  --h-section: clamp(2.5rem, 5.6vw, 5.25rem);
+  --t-statement: clamp(1.75rem, 3.5vw, 3.25rem);
+  --t-lead: clamp(1.125rem, 1.4vw, 1.3125rem);
+  --t-body: 1.0625rem;
+  --t-small: 0.9375rem;
+
+  --pad: clamp(20px, 4.4vw, 72px);
+  --gap-section: clamp(6rem, 13vw, 12rem);
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-wipe: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@layer base {
+  html { background: var(--color-ground); color: var(--color-ink); -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
+  body { font: 400 var(--t-body) / 1.55 var(--font-sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+  h2 { font-size: var(--h-section); font-weight: 600; line-height: 0.98; letter-spacing: -0.035em; }
+  p { text-wrap: pretty; }
+  sub { font-size: 0.72em; line-height: 0; vertical-align: -0.2em; }
+  ::selection { background: var(--color-clean); color: var(--color-ink); }
+  :focus-visible { outline: 2px solid var(--color-base); outline-offset: 3px; }
+  [data-tone='dark'] :focus-visible { outline-color: var(--color-clean); }
+  button, summary, select, [type='range'] { cursor: pointer; }
+  @media (prefers-reduced-motion: no-preference) { html:not([data-motion='paused']) { scroll-behavior: smooth; } }
+}
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums lining-nums; }
+.skip { position: fixed; left: 16px; top: -80px; z-index: 60; background: var(--color-ink); color: var(--color-ground); padding: 12px 18px; border-radius: 999px; }
+.skip:focus { top: 16px; }
+
+/* Rolling button (I4-C10, studio-web hover-kit): hover or focus rolls the box up to a face that says what happens next.
+   No tap gate: on touch the first tap follows the link. --roll-w sets the width, data-face="base" is the fill on light ground. */
+.hk-roll { --roll-w: 236px; --roll-h: 60px; --face: var(--color-ground); --face-ink: var(--color-ink); --next: var(--sky); --next-ink: var(--color-ink);
+  display: inline-block; width: var(--roll-w); max-width: 100%; height: var(--roll-h); perspective: 700px; border-radius: 12px; text-decoration: none; }
+.hk-roll[data-face='base'] { --face: var(--color-base); --face-ink: var(--color-on-base); }
+.hk-roll-box { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transform: translateZ(calc(var(--roll-h) / -2)); transition: transform 390ms cubic-bezier(0.2, 0.85, 0.2, 1); }
+.hk-roll-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; font: 600 1.0625rem / 1 var(--font-sans); letter-spacing: -0.005em;
+  background: var(--face); color: var(--face-ink); transform: translateZ(calc(var(--roll-h) / 2)); backface-visibility: hidden; }
+.hk-roll-next { background: var(--next); color: var(--next-ink); transform: rotateX(-90deg) translateZ(calc(var(--roll-h) / 2)); }
+.hk-roll:focus-visible { outline-offset: 5px; }
+.hk-roll:focus-visible .hk-roll-box { transform: translateZ(calc(var(--roll-h) / -2)) rotateX(90deg); transition: transform 650ms cubic-bezier(0.34, 1.42, 0.5, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .hk-roll:hover .hk-roll-box { transform: translateZ(calc(var(--roll-h) / -2)) rotateX(90deg); transition: transform 650ms cubic-bezier(0.34, 1.42, 0.5, 1); }
+}
+.hk-roll:active { filter: brightness(0.94); }
+@media (prefers-reduced-motion: reduce) {
+  .hk-roll .hk-roll-box { transform: none !important; transition: none !important; }
+  .hk-roll-face { transform: none; transition: opacity 120ms; }
+  .hk-roll-next { opacity: 0; }
+  .hk-roll:is(:hover, :focus-visible) .hk-roll-next { opacity: 1; }
+}

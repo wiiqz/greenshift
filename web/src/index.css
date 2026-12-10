@@ -1,48 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/red-hat-text/wght.css';
+@import './tokens.css';
 
-@theme {
-  --font-sans: 'Red Hat Text Variable', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-
-  --color-*: initial;
-  --color-ground: #f3f9f6;
-  --color-surface: #fbfdfc;
-  --color-sunken: #e8f1ee;
-  --color-rule: #cfdedd;
-  --color-control: #71898f;
-  --color-ink: #0b2e3a;
-  --color-mute: #4c626b;
-  --color-base: #00506a;
-  --color-base-hover: #003f54;
-  --color-on-base: #f3f9f6;
-  --color-on-base-mute: #b5dbe4;
-  --color-slot: #8cc5d4;
-  --color-slot-late: #2f7188;
-  --color-clean: #ffdd00;
-  --color-danger: #a8271f;
-
-  /* 14px x 1.2 */
-  --text-*: initial;
-  --text-label: 0.8125rem;
-  --text-label--line-height: 1.125rem;
-  --text-body: 0.875rem;
-  --text-body--line-height: 1.3125rem;
-  --text-prose: 1rem;
-  --text-prose--line-height: 1.5625rem;
-  --text-title: 1.05rem;
-  --text-title--line-height: 1.5rem;
-  --text-headline: 1.512rem;
-  --text-headline--line-height: 1.875rem;
-  --text-display: 1.814rem;
-  --text-display--line-height: 2.125rem;
-
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --ease-ui: cubic-bezier(0.215, 0.61, 0.355, 1);
-  --default-transition-duration: 160ms;
-  --default-transition-timing-function: var(--ease-ui);
-}
 
 @layer base {
   html { background: var(--color-ground); color: var(--color-ink); scrollbar-gutter: stable; }

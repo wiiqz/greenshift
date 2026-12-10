@@ -3,14 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#F3F9F6" />
-    <meta name="description" content="Schedule compute jobs for the cleanest hour on the Texas grid." />
+    <meta name="theme-color" content="#00384B" />
+    <title>WattWindow: run it when the grid is clean</title>
+    <meta name="description" content="WattWindow holds your builds, renders and training runs until the Texas grid is at its cleanest, then starts them before your deadline." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>WattWindow</title>
+    <script>try{var m=localStorage.getItem('wattwindow:motion');if(m!=='on'&&m!=='paused')m=matchMedia('(prefers-reduced-motion: reduce)').matches?'paused':'on';document.documentElement.dataset.motion=m}catch(e){}</script>
+    <link rel="stylesheet" href="/src/landing/base.css" />
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>WattWindow needs JavaScript to show the forecast.</noscript>
-    <script type="module" src="/src/main.tsx"></script>
+    <a class="skip" href="#main">Skip to the page</a>
+    <main id="main">
+      <!-- include sections/hero -->
+    </main>
+    <script type="module" src="/src/landing/main.js"></script>
   </body>
 </html>
